@@ -1,0 +1,1337 @@
+﻿
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\FitnessBudgetBackendApplication.java
+==================================================
+package com.prem.fitnessbudget;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class 	FitnessBudgetBackendApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(FitnessBudgetBackendApplication.class, args);
+	}
+
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\goal\controller\GoalController.java
+==================================================
+package com.prem.fitnessbudget.goal.controller;
+
+import com.prem.fitnessbudget.goal.dto.GoalRequest;
+import com.prem.fitnessbudget.goal.dto.GoalResponse;
+import com.prem.fitnessbudget.goal.enums.GoalStatus;
+import com.prem.fitnessbudget.goal.service.GoalService;
+import com.prem.fitnessbudget.security.SecurityUtils;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/goals")
+public class GoalController {
+
+    private final GoalService goalService;
+    private final SecurityUtils securityUtils;
+
+    public GoalController(GoalService goalService,
+                          SecurityUtils securityUtils){
+        this.goalService = goalService;
+        this.securityUtils = securityUtils;
+    }
+
+    public ResponseEntity<GoalResponse> createGoal(@Valid @RequestBody GoalRequest request){
+        Long userId = securityUtils.getAuthenticatedUserId();
+
+        GoalResponse response =
+                goalService.createMyGoal(request, userId);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(response);
+    }
+
+    @GetMapping
+    public ResponseEntity<List<GoalResponse>> getMyGoals() {
+
+        Long userId = securityUtils.getAuthenticatedUserId();
+
+        List<GoalResponse> goals =
+                goalService.getMyGoals(userId);
+
+        return ResponseEntity.ok(goals);
+    }
+
+    // GET A SPECIFIC GOAL
+    @GetMapping("/{id}")
+    public ResponseEntity<GoalResponse> getGoalById(
+            @PathVariable Long id) {
+
+        Long userId = securityUtils.getAuthenticatedUserId();
+
+        GoalResponse response =
+                goalService.getGoalById(userId, id);
+
+        return ResponseEntity.ok(response);
+    }
+
+    // UPDATE GOAL DETAILS
+    @PutMapping("/{id}")
+    public ResponseEntity<GoalResponse> updateGoal(
+            @PathVariable Long id,
+            @Valid @RequestBody GoalRequest request) {
+
+        Long userId = securityUtils.getAuthenticatedUserId();
+
+        GoalResponse response =
+                goalService.updateGoal(userId, id, request);
+
+        return ResponseEntity.ok(response);
+    }
+
+    // UPDATE GOAL STATUS
+    @PatchMapping("/{id}/status")
+    public ResponseEntity<GoalResponse> updateGoalStatus(
+            @PathVariable Long id,
+            @RequestParam GoalStatus status) {
+
+        Long userId = securityUtils.getAuthenticatedUserId();
+
+        GoalResponse response =
+                goalService.updateGoalStatus(
+                        userId, id, status
+                );
+
+        return ResponseEntity.ok(response);
+    }
+
+    // DELETE GOAL
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteGoal(
+            @PathVariable Long id) {
+
+        Long userId = securityUtils.getAuthenticatedUserId();
+
+        goalService.deleteGoal(userId, id);
+
+        return ResponseEntity.noContent().build();
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\goal\dto\GoalRequest.java
+==================================================
+package com.prem.fitnessbudget.goal.dto;
+
+import com.prem.fitnessbudget.goal.enums.GoalType;
+import jakarta.validation.constraints.FutureOrPresent;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import lombok.Getter;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+
+@Getter
+@Setter
+public class GoalRequest {
+    @NotNull(message = "Goal type is required")
+    private GoalType goalType;
+
+    @Positive(message = "Target weight must be positive")
+    private BigDecimal targetWeight;
+
+    @Positive(message = "Target calories must be positive")
+    private Integer targetCalories;
+
+    @PositiveOrZero(message = "Target protein cannot be negative")
+    private BigDecimal targetProtein;
+
+    @FutureOrPresent(message = "Target date cannot be in the past")
+    private LocalDate targetDate;
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\goal\dto\GoalResponse.java
+==================================================
+package com.prem.fitnessbudget.goal.dto;
+
+import com.prem.fitnessbudget.goal.enums.GoalStatus;
+import com.prem.fitnessbudget.goal.enums.GoalType;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Getter
+@Setter
+@AllArgsConstructor
+@NoArgsConstructor
+public class GoalResponse {
+
+    private Long id;
+    private Long userId;
+
+    private GoalType goalType;
+    private BigDecimal targetWeight;
+    private Integer targetCalories;
+    private BigDecimal targetProtein;
+    private LocalDate targetDate;
+    private GoalStatus status;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\goal\entity\Goal.java
+==================================================
+package com.prem.fitnessbudget.goal.entity;
+
+import com.prem.fitnessbudget.goal.enums.GoalStatus;
+import com.prem.fitnessbudget.goal.enums.GoalType;
+import com.prem.fitnessbudget.user.entity.User;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "goals")
+@AllArgsConstructor
+@NoArgsConstructor
+@Getter
+@Setter
+public class Goal {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "user_id", nullable = false)
+    private User user;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private GoalType goalType;
+
+    @Column(precision = 5, scale = 2)
+    private BigDecimal targetWeight;
+
+    private Integer targetCalories;
+
+    @Column(precision = 6, scale = 2)
+    private BigDecimal targetProtein;
+
+    private LocalDate targetDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private GoalStatus status = GoalStatus.ACTIVE;
+
+    @Column(nullable = false, updatable = false)
+    private LocalDateTime createdAt;
+
+    @Column(nullable = false)
+    private LocalDateTime updatedAt;
+
+    @PrePersist
+    protected void onCreate() {
+        LocalDateTime now = LocalDateTime.now();
+        createdAt = now;
+        updatedAt = now;
+    }
+
+    @PreUpdate
+    protected void onUpdate() {
+        updatedAt = LocalDateTime.now();
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\goal\enums\GoalStatus.java
+==================================================
+package com.prem.fitnessbudget.goal.enums;
+
+public enum GoalStatus {
+    ACTIVE,
+    COMPLETED,
+    CANCELLED
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\goal\enums\GoalType.java
+==================================================
+package com.prem.fitnessbudget.goal.enums;
+
+public enum GoalType {
+    WEIGHT_LOSS,
+    WEIGHT_GAIN,
+    MUSCLE_GAIN,
+    MAINTAIN_WEIGHT,
+    GENERAL_FITNESS
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\goal\repository\GoalRepository.java
+==================================================
+package com.prem.fitnessbudget.goal.repository;
+
+import com.prem.fitnessbudget.goal.entity.Goal;
+import com.prem.fitnessbudget.goal.enums.GoalStatus;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.util.List;
+import java.util.Optional;
+
+@Repository
+public interface GoalRepository extends JpaRepository<Goal, Long> {
+    List<Goal> findAllByUser_Id(Long userId);
+
+    Optional<Goal> findByIdAndUser_Id(Long goalId, Long userId);
+
+    boolean existsByUser_IdAndStatus(
+            Long userId,
+            GoalStatus status
+    );
+
+    boolean existsByUser_IdAndStatusAndIdNot(
+            Long userId,
+            GoalStatus status,
+            Long goalId
+    );
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\goal\service\GoalService.java
+==================================================
+package com.prem.fitnessbudget.goal.service;
+
+import com.prem.fitnessbudget.goal.dto.GoalRequest;
+import com.prem.fitnessbudget.goal.dto.GoalResponse;
+import com.prem.fitnessbudget.goal.enums.GoalStatus;
+
+import java.util.List;
+
+public interface GoalService {
+    GoalResponse createMyGoal(GoalRequest request, Long userId);
+
+    List<GoalResponse> getMyGoals(Long userId);
+
+    GoalResponse getGoalById(Long userId, Long goalId);
+
+    GoalResponse updateGoal(Long userId, Long goalId, GoalRequest request);
+
+    GoalResponse updateGoalStatus(Long userId, Long goalId, GoalStatus newStatus);
+
+    void deleteGoal(Long userId, Long goalId);
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\goal\service\GoalServiceImpl.java
+==================================================
+package com.prem.fitnessbudget.goal.service;
+
+import com.prem.fitnessbudget.goal.dto.GoalRequest;
+import com.prem.fitnessbudget.goal.dto.GoalResponse;
+import com.prem.fitnessbudget.goal.entity.Goal;
+import com.prem.fitnessbudget.goal.enums.GoalStatus;
+import com.prem.fitnessbudget.goal.repository.GoalRepository;
+import com.prem.fitnessbudget.user.entity.User;
+import com.prem.fitnessbudget.user.repository.UserRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+public class GoalServiceImpl implements GoalService{
+
+    private final GoalRepository goalRepository;
+    private final UserRepository userRepository;
+
+    public GoalServiceImpl(GoalRepository goalRepository,
+                           UserRepository userRepository){
+        this.goalRepository = goalRepository;
+        this.userRepository = userRepository;
+    }
+
+
+    @Override
+    @Transactional
+    public GoalResponse createMyGoal(GoalRequest request, Long userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "User not found"
+                        )
+                );
+
+        boolean hasActiveGoal =
+                goalRepository.existsByUser_IdAndStatus(
+                        userId, GoalStatus.ACTIVE
+                );
+
+        if (hasActiveGoal) {
+            throw new IllegalStateException(
+                    "You already have an active goal"
+            );
+        }
+
+        Goal goal = new Goal();
+
+        goal.setUser(user);
+        goal.setGoalType(request.getGoalType());
+        goal.setTargetWeight(request.getTargetWeight());
+        goal.setTargetCalories(request.getTargetCalories());
+        goal.setTargetProtein(request.getTargetProtein());
+        goal.setTargetDate(request.getTargetDate());
+        goal.setStatus(GoalStatus.ACTIVE);
+
+        Goal savedGoal = goalRepository.save(goal);
+
+        return mapToResponse(savedGoal);
+    }
+
+    @Override
+    public List<GoalResponse> getMyGoals(Long userId) {
+        return goalRepository.findAllByUser_Id(userId)
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Override
+    public GoalResponse getGoalById(Long userId, Long goalId) {
+        Goal goal = getOwnedGoal(userId, goalId);
+        return mapToResponse(goal);
+    }
+
+    @Override
+    public GoalResponse updateGoal(Long userId, Long goalId, GoalRequest request) {
+        Goal goal = getOwnedGoal(userId, goalId);
+
+        goal.setGoalType(request.getGoalType());
+        goal.setTargetWeight(request.getTargetWeight());
+        goal.setTargetCalories(request.getTargetCalories());
+        goal.setTargetProtein(request.getTargetProtein());
+        goal.setTargetDate(request.getTargetDate());
+
+        Goal updatedGoal = goalRepository.save(goal);
+
+        return mapToResponse(updatedGoal);
+    }
+
+    @Override
+    public GoalResponse updateGoalStatus(Long userId, Long goalId, GoalStatus newStatus) {
+        if (newStatus == null) {
+            throw new IllegalArgumentException(
+                    "Goal status is required"
+            );
+        }
+
+        Goal goal = getOwnedGoal(userId, goalId);
+
+        if (newStatus == GoalStatus.ACTIVE
+                && goalRepository
+                .existsByUser_IdAndStatusAndIdNot(
+                        userId,
+                        GoalStatus.ACTIVE,
+                        goalId
+                )) {
+            throw new IllegalStateException(
+                    "You already have another active goal"
+            );
+        }
+
+        goal.setStatus(newStatus);
+
+        Goal updatedGoal = goalRepository.save(goal);
+
+        return mapToResponse(updatedGoal);
+    }
+
+    @Override
+    public void deleteGoal(Long userId, Long goalId) {
+        Goal goal = getOwnedGoal(userId, goalId);
+        goalRepository.delete(goal);
+    }
+
+    private Goal getOwnedGoal(Long userId, Long goalId) {
+
+        return goalRepository
+                .findByIdAndUser_Id(goalId, userId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException(
+                                "Goal not found for this user"
+                        )
+                );
+    }
+
+    private GoalResponse mapToResponse(Goal goal) {
+
+        return new GoalResponse(
+                goal.getId(),
+                goal.getUser().getId(),
+                goal.getGoalType(),
+                goal.getTargetWeight(),
+                goal.getTargetCalories(),
+                goal.getTargetProtein(),
+                goal.getTargetDate(),
+                goal.getStatus(),
+                goal.getCreatedAt(),
+                goal.getUpdatedAt()
+        );
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\controller\UserProfileController.java
+==================================================
+package com.prem.fitnessbudget.profile.controller;
+
+import com.prem.fitnessbudget.profile.dto.UserProfileRequest;
+import com.prem.fitnessbudget.profile.dto.UserProfileResponse;
+import com.prem.fitnessbudget.profile.service.UserProfileService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/profiles")
+public class UserProfileController {
+    private final UserProfileService userProfileService;
+
+    public UserProfileController(UserProfileService userProfileService){
+        this.userProfileService = userProfileService;
+    }
+
+    @PostMapping
+    public ResponseEntity<UserProfileResponse> createMyProfile(@RequestParam Long userId,
+                                                               @RequestBody UserProfileRequest request){
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(userProfileService.createProfile(userId, request));
+    }
+
+    @GetMapping("/{userId}")
+    public ResponseEntity<UserProfileResponse> getMyProfile(@PathVariable("userId") Long userid){
+        UserProfileResponse response = userProfileService.getMyProfile(userid);
+        return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/{userId}")
+    public ResponseEntity<UserProfileResponse> updateMyProfile(@PathVariable("userId") Long userId,
+                                                               @RequestBody UserProfileRequest request){
+        UserProfileResponse response = userProfileService.updateMyProfile(userId, request);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{userId}/exists")
+    public ResponseEntity<Boolean> existsByUserId(@PathVariable("userId") Long userId){
+        boolean exists = userProfileService.existsByUserId(userId);
+        return ResponseEntity.ok(exists);
+    }
+
+    @DeleteMapping("/{userId}")
+    public ResponseEntity<Void> deleteMyProfile(@PathVariable("userId") Long userId){
+        userProfileService.deleteMyProfile(userId);
+        return ResponseEntity.noContent().build();
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\dto\UserProfileRequest.java
+==================================================
+package com.prem.fitnessbudget.profile.dto;
+
+import com.prem.fitnessbudget.profile.enums.ActivityLevel;
+import com.prem.fitnessbudget.profile.enums.DietType;
+import com.prem.fitnessbudget.profile.enums.FitnessGoal;
+import com.prem.fitnessbudget.profile.enums.Gender;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+@AllArgsConstructor
+@NoArgsConstructor
+@Getter
+@Setter
+public class UserProfileRequest {
+
+    private Integer age;
+    private Gender gender;
+    private Double height;
+    private Double weight;
+    private ActivityLevel activityLevel;
+    private FitnessGoal fitnessGoal;
+    private DietType dietType;
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\dto\UserProfileResponse.java
+==================================================
+package com.prem.fitnessbudget.profile.dto;
+
+import com.prem.fitnessbudget.profile.enums.ActivityLevel;
+import com.prem.fitnessbudget.profile.enums.DietType;
+import com.prem.fitnessbudget.profile.enums.FitnessGoal;
+import com.prem.fitnessbudget.profile.enums.Gender;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class UserProfileResponse {
+
+    private Long id;
+    private Long userId;
+    private Integer age;
+    private Gender gender;
+    private Double height;
+    private Double weight;
+    private ActivityLevel activityLevel;
+    private FitnessGoal fitnessGoal;
+    private DietType dietType;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\entity\UserProfile.java
+==================================================
+package com.prem.fitnessbudget.profile.entity;
+
+import com.prem.fitnessbudget.profile.enums.ActivityLevel;
+import com.prem.fitnessbudget.profile.enums.DietType;
+import com.prem.fitnessbudget.profile.enums.FitnessGoal;
+import com.prem.fitnessbudget.profile.enums.Gender;
+import com.prem.fitnessbudget.user.entity.User;
+import jakarta.persistence.*;
+import lombok.AllArgsConstructor;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "user_profiles")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class UserProfile {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;//Primary Key
+
+    @OneToOne
+    @JoinColumn(name = "user_id", nullable = false, unique = true)
+    private User user;//Foreign Key taken from the User Entity
+
+    private Integer age;
+
+    @Enumerated(EnumType.STRING)
+    private Gender gender;
+
+    private Double height;
+
+    private Double weight;
+
+    @Enumerated(EnumType.STRING)//Enum Data Type used to input fixed predefined values by creating a set
+    //of predefined objects inside the enum class as here we are using Gender
+    //We have fixed set of objects (MALE, FEMALE, OTHER)
+    private ActivityLevel activityLevel;
+
+    @Enumerated(EnumType.STRING)
+    private FitnessGoal fitnessGoal;
+
+    @Enumerated(EnumType.STRING)
+    private DietType dietType;
+
+    private LocalDateTime createdAt;
+
+    private LocalDateTime updatedAt;
+
+    @PrePersist
+    protected void onCreate(){
+        createdAt = LocalDateTime.now();
+        updatedAt = LocalDateTime.now();
+    }
+
+    @PreUpdate
+    protected void onUpdate(){
+        updatedAt = LocalDateTime.now();
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\enums\ActivityLevel.java
+==================================================
+package com.prem.fitnessbudget.profile.enums;
+
+public enum ActivityLevel {
+    SEDENTARY,
+    LIGHTLY_ACTIVE,
+    MODERATELY_ACTIVE,
+    VERY_ACTIVE,
+    EXTREMELY_ACTIVE
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\enums\DietType.java
+==================================================
+package com.prem.fitnessbudget.profile.enums;
+
+public enum DietType {
+    VEGETARIAN,
+    NON_VEGETARIAN,
+    VEGAN,
+    EGGETARIAN
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\enums\FitnessGoal.java
+==================================================
+package com.prem.fitnessbudget.profile.enums;
+
+public enum FitnessGoal {
+    WEIGHT_LOSS,
+    MAINTAIN_WEIGHT,
+    MUSCLE_GAIN
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\enums\Gender.java
+==================================================
+package com.prem.fitnessbudget.profile.enums;
+
+public enum Gender {
+    MALE,
+    FEMALE,
+    OTHER
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\exception\UserProfileNotFoundException.java
+==================================================
+package com.prem.fitnessbudget.profile.exception;
+
+public class UserProfileNotFoundException extends RuntimeException{
+
+    public UserProfileNotFoundException(String message){
+        super(message);
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\repository\UserProfileRepository.java
+==================================================
+package com.prem.fitnessbudget.profile.repository;
+
+import com.prem.fitnessbudget.profile.entity.UserProfile;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface UserProfileRepository extends JpaRepository<UserProfile, Long> {
+    Optional<UserProfile> findByUserId(Long userId);
+
+    boolean existsByUserId(Long userId);
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\service\UserProfileService.java
+==================================================
+package com.prem.fitnessbudget.profile.service;
+
+import com.prem.fitnessbudget.profile.dto.UserProfileRequest;
+import com.prem.fitnessbudget.profile.dto.UserProfileResponse;
+
+public interface UserProfileService {
+
+    UserProfileResponse createProfile(Long userid, UserProfileRequest request);
+
+    // For the currently authenticated user
+    UserProfileResponse getMyProfile(Long id);
+
+    // For authorized access to a specific user - Like if we want to find a user without authenticating we can
+    //use this method as well.
+    //UserProfileResponse getProfileByUserId(Long userId);
+
+    UserProfileResponse updateMyProfile(Long userId, UserProfileRequest request);
+
+    boolean existsByUserId(Long userId);
+
+    void deleteMyProfile(Long userId);
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\profile\service\UserProfileServiceImpl.java
+==================================================
+package com.prem.fitnessbudget.profile.service;
+
+import com.prem.fitnessbudget.profile.dto.UserProfileRequest;
+import com.prem.fitnessbudget.profile.dto.UserProfileResponse;
+import com.prem.fitnessbudget.profile.entity.UserProfile;
+import com.prem.fitnessbudget.profile.exception.UserProfileNotFoundException;
+import com.prem.fitnessbudget.profile.repository.UserProfileRepository;
+import com.prem.fitnessbudget.user.entity.User;
+import com.prem.fitnessbudget.user.exception.UserNotFoundException;
+import com.prem.fitnessbudget.user.repository.UserRepository;
+import jakarta.transaction.Transactional;
+import org.springframework.stereotype.Service;
+
+@Service
+public class UserProfileServiceImpl implements UserProfileService{
+
+    private final UserProfileRepository userProfileRepository;
+    private final UserRepository userRepository;
+
+    public UserProfileServiceImpl(UserProfileRepository userProfileRepository,
+                                  UserRepository userRepository){
+        this.userProfileRepository = userProfileRepository;
+        this.userRepository = userRepository;
+    }
+
+    @Override
+    public UserProfileResponse createProfile(Long userId, UserProfileRequest request) {
+        if(userProfileRepository.existsByUserId(userId)){
+            throw new IllegalStateException("User profile already exists for user id: " + userId);
+        }
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + userId));
+
+        UserProfile userProfile = new UserProfile();
+
+        userProfile.setUser(user);
+        userProfile.setAge(request.getAge());
+        userProfile.setGender(request.getGender());
+        userProfile.setHeight(request.getHeight());
+        userProfile.setWeight(request.getWeight());
+        userProfile.setActivityLevel(request.getActivityLevel());
+        userProfile.setFitnessGoal(request.getFitnessGoal());
+        userProfile.setDietType(request.getDietType());
+
+        UserProfile savedUserProfile = userProfileRepository.save(userProfile);
+
+        return mapToResponse(savedUserProfile);
+    }
+
+    @Override
+    public UserProfileResponse getMyProfile(Long userId) {
+        UserProfile userProfile = userProfileRepository.findByUserId(userId)
+                .orElseThrow(() ->
+                        new UserNotFoundException("User not found with id: " + userId));
+
+        return mapToResponse(userProfile);
+    }
+
+    @Override
+    public UserProfileResponse updateMyProfile(Long userId,UserProfileRequest request) {
+        //Check if the user exists
+        UserProfile userProfile = userProfileRepository.findByUserId(userId)
+                .orElseThrow(() ->
+                        new UserNotFoundException("User not found with id: " + userId));
+
+        //Update the details of the user
+        userProfile.setAge(request.getAge());
+        userProfile.setGender(request.getGender());
+        userProfile.setHeight(request.getHeight());
+        userProfile.setWeight(request.getWeight());
+        userProfile.setActivityLevel(request.getActivityLevel());
+        userProfile.setFitnessGoal(request.getFitnessGoal());
+        userProfile.setDietType(request.getDietType());
+        UserProfile updatedUserProfile = userProfileRepository.save(userProfile);
+
+        //Return the updated user in Response DTO Format
+        return mapToResponse(updatedUserProfile);
+    }
+
+    @Override
+    public boolean existsByUserId(Long userId) {
+        return userProfileRepository.existsByUserId(userId);
+    }
+
+    @Override
+    @Transactional
+    public void deleteMyProfile(Long userId) {
+        UserProfile userProfile = userProfileRepository.findByUserId(userId)
+                .orElseThrow(() ->
+                        new UserProfileNotFoundException(
+                                "Profile not found for user ID: " + userId));
+
+        User user = userProfile.getUser();
+
+        // Clear the relationship on the User side
+        user.setUserProfile(null);
+
+        // Delete only the profile
+        userProfileRepository.delete(userProfile);
+    }
+
+    private UserProfileResponse mapToResponse(UserProfile userProfile) {
+        UserProfileResponse response = new UserProfileResponse();
+
+        response.setId(userProfile.getId());
+        response.setUserId(userProfile.getUser().getId());
+        response.setAge(userProfile.getAge());
+        response.setGender(userProfile.getGender());
+        response.setHeight(userProfile.getHeight());
+        response.setWeight(userProfile.getWeight());
+        response.setActivityLevel(userProfile.getActivityLevel());
+        response.setFitnessGoal(userProfile.getFitnessGoal());
+        response.setDietType(userProfile.getDietType());
+        response.setCreatedAt(userProfile.getCreatedAt());
+        response.setUpdatedAt(userProfile.getUpdatedAt());
+
+        return response;
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\security\SecurityUtils.java
+==================================================
+package com.prem.fitnessbudget.security;
+
+import com.prem.fitnessbudget.user.entity.User;
+import com.prem.fitnessbudget.user.repository.UserRepository;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.stereotype.Component;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+@Component
+public class SecurityUtils {
+    private final UserRepository userRepository;
+
+    public SecurityUtils(UserRepository userRepository) {
+        this.userRepository = userRepository;
+    }
+
+    public Long getAuthenticatedUserId() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
+
+        if (authentication == null
+                || !authentication.isAuthenticated()
+                || authentication instanceof AnonymousAuthenticationToken) {
+            throw new IllegalStateException(
+                    "User is not authenticated"
+            );
+        }
+
+        Object principal = authentication.getPrincipal();
+
+        String username;
+
+        if (principal instanceof UserDetails userDetails) {
+            username = userDetails.getUsername();
+        } else if (principal instanceof String name
+                && !name.equals("anonymousUser")) {
+            username = name;
+        } else {
+            throw new IllegalStateException(
+                    "Unable to identify authenticated user"
+            );
+        }
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new IllegalStateException(
+                        "Authenticated user not found"
+                ));
+
+        return user.getId();
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\user\controller\UserController.java
+==================================================
+package com.prem.fitnessbudget.user.controller;
+
+import com.prem.fitnessbudget.user.dto.UserRequest;
+import com.prem.fitnessbudget.user.dto.UserResponse;
+import com.prem.fitnessbudget.user.service.UserService;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/users")
+public class UserController {
+    private final UserService userService;
+
+    public UserController(UserService userService){
+        this.userService = userService;
+    }
+
+    @PostMapping
+    public ResponseEntity<UserResponse> createUser(@RequestBody UserRequest userRequest){
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(userService.createUser(userRequest));
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<UserResponse> getUserById(@PathVariable Long id){
+        return ResponseEntity.ok(userService.getUserById(id));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<UserResponse>> getAllUsers(){
+        return ResponseEntity.ok(userService.getAllUsers());
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<UserResponse> updateUser(@PathVariable Long id, @RequestBody UserRequest request){
+        return ResponseEntity.ok(userService.updateUser(id, request));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<String> deleteUser(@PathVariable Long id){
+        userService.deleteUser(id);
+
+        return ResponseEntity.ok("User is deleted with user id: " + id);
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\user\dto\UserRequest.java
+==================================================
+package com.prem.fitnessbudget.user.dto;
+
+import lombok.*;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Getter
+@Setter
+public class UserRequest {
+
+    private String name;
+    private String email;
+    private String password;
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\user\dto\UserResponse.java
+==================================================
+package com.prem.fitnessbudget.user.dto;
+
+import lombok.*;
+
+import java.time.LocalDateTime;
+
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
+@Getter
+@Setter
+public class UserResponse {
+    private Long id;
+    private String name;
+    private String email;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\user\entity\User.java
+==================================================
+package com.prem.fitnessbudget.user.entity;
+
+import com.prem.fitnessbudget.profile.entity.UserProfile;
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.time.LocalDateTime;
+
+@Entity
+@Table(name = "users")
+@AllArgsConstructor
+@NoArgsConstructor
+@Getter
+@Setter
+public class User {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;//Primary Key
+
+    private String name;
+
+    private String email;
+
+    private String password;
+
+    @OneToOne(mappedBy = "user")//One to One relationship with the UserProfile Entity
+    private UserProfile userProfile;
+
+    private LocalDateTime createdAt;
+
+    private LocalDateTime updatedAt;
+
+    @PrePersist//Execute this method immediately before a new entity is inserted into the database.
+    protected void onCreate(){
+        createdAt = LocalDateTime.now();//Set the current Date and Time in the field
+        updatedAt = LocalDateTime.now();//Set the current Date and Time in the field
+    }
+
+    @PreUpdate//Executes this method immediately before an existing entity is updated in the database.
+    protected void onUpdate(){
+        updatedAt = LocalDateTime.now();//Update the Date and Time when the user updated information
+    }
+
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\user\exception\UserNotFoundException.java
+==================================================
+package com.prem.fitnessbudget.user.exception;
+
+public class UserNotFoundException extends RuntimeException{
+
+    public UserNotFoundException(String message){
+        super(message);
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\user\repository\UserRepository.java
+==================================================
+package com.prem.fitnessbudget.user.repository;
+
+import com.prem.fitnessbudget.user.entity.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
+
+import java.lang.ScopedValue;
+import java.util.Optional;
+
+@Repository
+public interface UserRepository extends JpaRepository<User, Long> {
+    Optional<User> findByUsername(String username);
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\user\service\UserService.java
+==================================================
+package com.prem.fitnessbudget.user.service;
+
+import com.prem.fitnessbudget.user.dto.UserRequest;
+import com.prem.fitnessbudget.user.dto.UserResponse;
+
+import java.util.List;
+
+public interface UserService {
+
+    UserResponse createUser(UserRequest request);
+
+    UserResponse getUserById(Long id);
+
+    List<UserResponse> getAllUsers();
+
+    UserResponse updateUser(Long id ,UserRequest request);
+
+    void deleteUser(Long id);
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\main\java\com\prem\fitnessbudget\user\service\UserServiceImpl.java
+==================================================
+package com.prem.fitnessbudget.user.service;
+
+import com.prem.fitnessbudget.user.dto.UserRequest;
+import com.prem.fitnessbudget.user.dto.UserResponse;
+import com.prem.fitnessbudget.user.entity.User;
+import com.prem.fitnessbudget.user.exception.UserNotFoundException;
+import com.prem.fitnessbudget.user.repository.UserRepository;
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+public class UserServiceImpl implements UserService{
+    private final UserRepository userRepository;
+
+    public UserServiceImpl(UserRepository userRepository){
+        this.userRepository = userRepository;
+    }
+
+    @Override
+    public UserResponse createUser(UserRequest request) {
+        User user = new User();
+
+        user.setName(request.getName());
+        user.setEmail(request.getEmail());
+        user.setPassword(request.getPassword());
+
+        User savedUser = userRepository.save(user);
+        return mapToResponse(savedUser);
+
+    }
+
+    @Override
+    public UserResponse getUserById(Long id) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + id));
+
+        return mapToResponse(user);
+    }
+
+    @Override
+    public List<UserResponse> getAllUsers() {
+        return userRepository.findAll()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    @Override
+    public UserResponse updateUser(Long id, UserRequest request) {
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new UserNotFoundException("User not found with id: " + id));
+
+        user.setName(request.getName());
+        user.setEmail(request.getEmail());
+
+        User upadatedUser = userRepository.save(user);
+
+        return mapToResponse(upadatedUser);
+    }
+
+    @Override
+    public void deleteUser(Long id) {
+        if(!userRepository.existsById(id)){
+            throw new UserNotFoundException("User not found with id: " + id);
+        }
+
+        userRepository.deleteById(id);
+    }
+
+    private UserResponse mapToResponse(User user){
+        UserResponse userResponse = new UserResponse();
+
+        userResponse.setId(user.getId());
+        userResponse.setName(user.getName());
+        userResponse.setEmail(user.getEmail());
+        userResponse.setCreatedAt(user.getCreatedAt());
+        userResponse.setUpdatedAt(user.getUpdatedAt());
+
+        return userResponse;
+    }
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\src\test\java\com\prem\fitnessbudget\FitnessBudgetBackendApplicationTests.java
+==================================================
+package com.prem.fitnessbudget;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+
+@SpringBootTest
+class FitnessBudgetBackendApplicationTests {
+
+	@Test
+	void contextLoads() {
+	}
+
+}
+
+
+==================================================
+FILE: C:\Spring-Boot-Developement\Practice Projects\Diet_Calories_Tracker\Backend\target\generated-test-sources\test-annotations\com\prem\fitnessbudget\security\SecurityUtils.java
+==================================================
+package com.prem.fitnessbudget.security;
+
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.stereotype.Component;
+
+@Component
+public class SecurityUtils {
+
+    public Long getAuthenticatedUserId() {
+
+        Authentication authentication =
+                SecurityContextHolder.getContext()
+                        .getAuthentication();
+
+        if (authentication == null ||
+                !authentication.isAuthenticated()) {
+            throw new IllegalStateException(
+                    "User is not authenticated"
+            );
+        }
+
+        // Extract the user ID from the authenticated principal.
+        // The exact implementation depends on your principal type.
+        throw new UnsupportedOperationException(
+                "User ID extraction is not configured yet"
+        );
+    }
+}
