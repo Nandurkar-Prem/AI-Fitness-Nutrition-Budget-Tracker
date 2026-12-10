@@ -104,7 +104,7 @@ const dailyRecords: {
 }[] = [
   {
     daysAgo: 0,
-    calories: 1850,
+    calories: 2850,
     protein: 120,
     carbohydrates: 210,
     fats: 55,
@@ -113,7 +113,7 @@ const dailyRecords: {
   },
   {
     daysAgo: 1,
-    calories: 2100,
+    calories: 2300,
     protein: 110,
     carbohydrates: 240,
     fats: 65,
@@ -131,7 +131,7 @@ const dailyRecords: {
   },
   {
     daysAgo: 3,
-    calories: 2300,
+    calories: 2500,
     protein: 115,
     carbohydrates: 260,
     fats: 75,
@@ -149,7 +149,7 @@ const dailyRecords: {
   },
   {
     daysAgo: 5,
-    calories: 2200,
+    calories: 2600,
     protein: 105,
     carbohydrates: 250,
     fats: 70,
