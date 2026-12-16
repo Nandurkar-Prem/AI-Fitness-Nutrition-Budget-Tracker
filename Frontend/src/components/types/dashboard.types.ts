@@ -37,6 +37,11 @@ export interface Meal {
   time: string;
   totalCalories: number;
   items: MealItem[];
+  // Optional visual & macro fields for the upgraded UI
+  image?: string;
+  protein?: number;
+  carbs?: number;
+  fats?: number;
 }
 
 // Macronutrient information
@@ -71,6 +76,16 @@ export interface WeeklyCalorieData {
   maintenanceCalories: number;
 }
 
+// Actionable meal suggestion inside AI Insight
+export interface SuggestedMeal {
+  name: string;
+  label: string;
+  calories: number;
+  protein: number;
+  carbs: number;
+  fiber: number;
+}
+
 // AI nutrition insight
 export interface NutritionInsight {
   title: string;
@@ -78,6 +93,8 @@ export interface NutritionInsight {
   recommendation: string;
   type: InsightType;
   generatedAt?: string;
+  suggestedMeal?: SuggestedMeal;
+  remainingProteinGap?: number;
 }
 
 // Complete dashboard response

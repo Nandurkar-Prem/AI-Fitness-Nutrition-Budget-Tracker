@@ -1,20 +1,15 @@
-
 import { useState } from "react";
-import { CalendarDays, TrendingUp } from "lucide-react";
+import { CheckCircle2 } from "lucide-react";
 
 import DailyCalorieCard from "../dashboard/nutrition/DailyCalorieCard";
 import MacroNutrientCards from "../dashboard/nutrition/MacroNutrientCards";
-
-import WeeklyCalorieChart from "../dashboard/analytics/WeeklyCalorieChart";
 import WeeklyStatistics from "../dashboard/analytics/WeeklyStatistics";
-
 import NutritionCalendar from "../dashboard/history/NutritionCalendar";
-import SelectedDateSummary from "../dashboard/history/SelectedDateSummary";
-
 import TodaysMeals from "../dashboard/overview/TodayMeals";
 import AINutritionInsight from "../dashboard/overview/AINutritionInsight";
 
 import {
+  DEFAULT_MACRO_TARGETS,
   getDateOffset,
   mockDailyRecords,
   weeklyData,
@@ -24,14 +19,21 @@ import {
 import type { DailyNutritionRecord } from "../types/dashboard.types";
 
 export default function Dashboard() {
-  const [selectedDate, setSelectedDate] = useState(
-    () => getDateOffset(0)
-  );
+  const todayKey = getDateOffset(0);
+  const [selectedDate, setSelectedDate] = useState(() => todayKey);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const triggerToast = (message: string) => {
+    setToastMessage(message);
+    window.setTimeout(() => {
+      setToastMessage((prev) => (prev === message ? null : prev));
+    }, 3200);
+  };
 
   const selectedRecord: DailyNutritionRecord | undefined =
     mockDailyRecords[selectedDate];
 
-  // Fallback for dates without recorded nutrition data.
+  // Fallback for dates without recorded nutrition data
   const nutrition: DailyNutritionRecord = selectedRecord ?? {
     consumedCalories: 0,
     dailyTargetCalories: 2000,
@@ -45,143 +47,86 @@ export default function Dashboard() {
     meals: [],
   };
 
-  const hasLoggedMeals = Boolean(
-    selectedRecord && selectedRecord.meals.length > 0
-  );
+  const isToday = selectedDate === todayKey;
 
-  const isToday = selectedDate === getDateOffset(0);
+  const selectedDateLabel = isToday
+    ? "Updated today"
+    : `Viewing ${new Date(
+        Number(selectedDate.slice(0, 4)),
+        Number(selectedDate.slice(5, 7)) - 1,
+        Number(selectedDate.slice(8, 10))
+      ).toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })}`;
 
   return (
-    <div className="space-y-8">
-      {/* Dashboard heading */}
-      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-        <div>
-          <h1 className="text-2xl font-bold text-gray-900">
-            Dashboard
-          </h1>
-
-          <p className="mt-1 text-sm text-gray-500">
-            Your fitness, nutrition and budget overview.
-          </p>
+    <div className="space-y-5">
+      {/* Subtle Toast Notification for Quick Actions */}
+      {toastMessage && (
+        <div className="animate-fade-in fixed bottom-5 right-5 z-50 flex items-center gap-2.5 rounded-xl border border-slate-800 bg-slate-900 px-4 py-2.5 text-xs font-medium text-white shadow-xl dark:border-white/[0.12] dark:bg-[#161D2C]">
+          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span>{toastMessage}</span>
         </div>
+      )}
 
-        <div className="flex items-center gap-2 text-sm text-gray-500">
-          <CalendarDays size={17} />
+      {/* 1. HERO: DAILY CALORIE OVERVIEW */}
+      <DailyCalorieCard
+        consumedCalories={nutrition.consumedCalories}
+        dailyRequirement={nutrition.dailyTargetCalories}
+        proteinGrams={nutrition.macros.protein}
+        carbsGrams={nutrition.macros.carbohydrates}
+        fatsGrams={nutrition.macros.fats}
+        mealsCount={nutrition.meals.length}
+        lastUpdated={selectedDateLabel}
+      />
 
-          {new Date().toLocaleDateString("en-IN", {
-            weekday: "long",
-            day: "numeric",
-            month: "long",
-            year: "numeric",
-          })}
-        </div>
-      </div>
+      {/* 2. MACRONUTRIENT CARDS ROW (4 BALANCED CARDS) */}
+      <MacroNutrientCards
+        protein={nutrition.macros.protein}
+        carbohydrates={nutrition.macros.carbohydrates}
+        fats={nutrition.macros.fats}
+        fiber={nutrition.macros.fiber}
+        proteinTarget={DEFAULT_MACRO_TARGETS.protein}
+        carbohydratesTarget={DEFAULT_MACRO_TARGETS.carbohydrates}
+        fatsTarget={DEFAULT_MACRO_TARGETS.fats}
+        fiberTarget={DEFAULT_MACRO_TARGETS.fiber}
+      />
 
-      {/* Daily nutrition */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Daily Nutrition
-          </h2>
-
-          <p className="text-sm text-gray-500">
-            Your calorie and macronutrient progress
-          </p>
-        </div>
-
-        <div className="space-y-5">
-          <DailyCalorieCard
-            consumedCalories={nutrition.consumedCalories}
-            dailyRequirement={nutrition.dailyTargetCalories}
-          />
-
-          <MacroNutrientCards
-            protein={nutrition.macros.protein}
-            carbohydrates={nutrition.macros.carbohydrates}
-            fats={nutrition.macros.fats}
-            fiber={nutrition.macros.fiber}
-            proteinTarget={150}
-            carbohydratesTarget={250}
-            fatsTarget={70}
-            fiberTarget={30}
-          />
-        </div>
-      </section>
-
-      {/* Weekly analytics */}
-      <section>
-        <div className="mb-4 flex items-center gap-2">
-          <TrendingUp size={20} className="text-emerald-600" />
-
-          <div>
-            <h2 className="text-lg font-semibold text-gray-900">
-              Weekly Analytics
-            </h2>
-
-            <p className="text-sm text-gray-500">
-              Understand your calorie intake and balance
-            </p>
-          </div>
-        </div>
-
-        <div className="space-y-5">
-          <WeeklyCalorieChart data={weeklyData} />
+      {/* 3. WEEKLY CALORIE ANALYTICS (7 COLS) + NUTRITION HISTORY CALENDAR (5 COLS) */}
+      <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-12">
+        <div className="xl:col-span-7">
           <WeeklyStatistics data={weeklyData} />
         </div>
-      </section>
 
-      {/* Nutrition history */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Nutrition History
-          </h2>
-
-          <p className="text-sm text-gray-500">
-            Select a date to review your nutrition progress
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+        <div className="xl:col-span-5">
           <NutritionCalendar
             selectedDate={selectedDate}
             onDateSelect={setSelectedDate}
-          />
-
-          <SelectedDateSummary
-            selectedDate={selectedDate}
-            hasLoggedMeals={hasLoggedMeals}
-            consumedCalories={nutrition.consumedCalories}
-            dailyTargetCalories={nutrition.dailyTargetCalories}
-            maintenanceCalories={nutrition.maintenanceCalories}
-            macros={nutrition.macros}
+            records={mockDailyRecords}
           />
         </div>
-      </section>
+      </div>
 
-      {/* Meals and AI insights */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-lg font-semibold text-gray-900">
-            Daily Overview
-          </h2>
-
-          <p className="text-sm text-gray-500">
-            Your meals and personalized nutrition guidance
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+      {/* 4. MEAL SUMMARY (7 COLS) + AI NUTRITION INSIGHT (5 COLS) */}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-12">
+        <div className="xl:col-span-7">
           <TodaysMeals
             meals={nutrition.meals}
             selectedDate={selectedDate}
           />
+        </div>
 
+        <div className="xl:col-span-5">
           <AINutritionInsight
             insight={isToday ? nutritionInsight : null}
+            onQuickLog={(mealName) =>
+              triggerToast(`Added "${mealName}" to your evening plan`)
+            }
           />
         </div>
-      </section>
+      </div>
     </div>
   );
 }
