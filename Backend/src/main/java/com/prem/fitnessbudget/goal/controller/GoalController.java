@@ -25,6 +25,7 @@ public class GoalController {
         this.securityUtils = securityUtils;
     }
 
+    @PostMapping
     public ResponseEntity<GoalResponse> createGoal(@Valid @RequestBody GoalRequest request){
         Long userId = securityUtils.getAuthenticatedUserId();
 

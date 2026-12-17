@@ -1,23 +1,13 @@
 
 package com.prem.fitnessbudget.security;
 
-import com.prem.fitnessbudget.user.entity.User;
-import com.prem.fitnessbudget.user.repository.UserRepository;
-
-import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.authentication.AnonymousAuthenticationToken;
 import org.springframework.stereotype.Component;
 
 @Component
 public class SecurityUtils {
-
-    private final UserRepository userRepository;
-
-    public SecurityUtils(UserRepository userRepository) {
-        this.userRepository = userRepository;
-    }
 
     public Long getAuthenticatedUserId() {
 
@@ -27,6 +17,7 @@ public class SecurityUtils {
         if (authentication == null
                 || !authentication.isAuthenticated()
                 || authentication instanceof AnonymousAuthenticationToken) {
+
             throw new IllegalStateException(
                     "User is not authenticated"
             );
@@ -34,24 +25,12 @@ public class SecurityUtils {
 
         Object principal = authentication.getPrincipal();
 
-        String email;
-
-        if (principal instanceof UserDetails userDetails) {
-            email = userDetails.getUsername();
-        } else if (principal instanceof String name
-                && !name.equals("anonymousUser")) {
-            email = name;
-        } else {
+        if (!(principal instanceof NutriBudgetUserPrincipal userPrincipal)) {
             throw new IllegalStateException(
                     "Unable to identify authenticated user"
             );
         }
 
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new IllegalStateException(
-                        "Authenticated user not found"
-                ));
-
-        return user.getId();
+        return userPrincipal.getUserId();
     }
 }

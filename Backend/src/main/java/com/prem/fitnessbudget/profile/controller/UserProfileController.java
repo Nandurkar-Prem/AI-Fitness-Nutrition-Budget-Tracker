@@ -1,50 +1,86 @@
+
 package com.prem.fitnessbudget.profile.controller;
 
 import com.prem.fitnessbudget.profile.dto.UserProfileRequest;
 import com.prem.fitnessbudget.profile.dto.UserProfileResponse;
 import com.prem.fitnessbudget.profile.service.UserProfileService;
+import com.prem.fitnessbudget.security.NutriBudgetUserPrincipal;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/profiles")
+@RequiredArgsConstructor
 public class UserProfileController {
+
     private final UserProfileService userProfileService;
 
-    public UserProfileController(UserProfileService userProfileService){
-        this.userProfileService = userProfileService;
+    // Create profile for the authenticated user
+    @PostMapping("/me")
+    public ResponseEntity<UserProfileResponse> createMyProfile(
+            @AuthenticationPrincipal NutriBudgetUserPrincipal principal,
+            @Valid @RequestBody UserProfileRequest request) {
+
+        UserProfileResponse response =
+                userProfileService.createProfile(
+                        principal.getUserId(), request
+                );
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    @PostMapping
-    public ResponseEntity<UserProfileResponse> createMyProfile(@RequestParam Long userId,
-                                                               @RequestBody UserProfileRequest request){
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(userProfileService.createProfile(userId, request));
+    // Get profile of the authenticated user
+    @GetMapping("/me")
+    public ResponseEntity<UserProfileResponse> getMyProfile(
+            @AuthenticationPrincipal NutriBudgetUserPrincipal principal) {
+
+        return ResponseEntity.ok(
+                userProfileService.getMyProfile(principal.getUserId())
+        );
     }
 
-    @GetMapping("/{userId}")
-    public ResponseEntity<UserProfileResponse> getMyProfile(@PathVariable("userId") Long userid){
-        UserProfileResponse response = userProfileService.getMyProfile(userid);
-        return ResponseEntity.ok(response);
+    // Update profile of the authenticated user
+    @PutMapping("/me")
+    public ResponseEntity<UserProfileResponse> updateMyProfile(
+            @AuthenticationPrincipal NutriBudgetUserPrincipal principal,
+            @Valid @RequestBody UserProfileRequest request) {
+
+        return ResponseEntity.ok(
+                userProfileService.updateMyProfile(
+                        principal.getUserId(), request
+                )
+        );
     }
 
-    @PutMapping("/{userId}")
-    public ResponseEntity<UserProfileResponse> updateMyProfile(@PathVariable("userId") Long userId,
-                                                               @RequestBody UserProfileRequest request){
-        UserProfileResponse response = userProfileService.updateMyProfile(userId, request);
-        return ResponseEntity.ok(response);
+    // Check whether the authenticated user has a profile
+    @GetMapping("/me/exists")
+    public ResponseEntity<Boolean> myProfileExists(
+            @AuthenticationPrincipal NutriBudgetUserPrincipal principal) {
+
+        return ResponseEntity.ok(
+                userProfileService.myProfileExists(principal.getUserId())
+        );
     }
 
-    @GetMapping("/{userId}/exists")
-    public ResponseEntity<Boolean> existsByUserId(@PathVariable("userId") Long userId){
-        boolean exists = userProfileService.existsByUserId(userId);
-        return ResponseEntity.ok(exists);
-    }
+    // Delete profile of the authenticated user
+    @DeleteMapping("/me")
+    public ResponseEntity<Void> deleteMyProfile(
+            @AuthenticationPrincipal NutriBudgetUserPrincipal principal) {
 
-    @DeleteMapping("/{userId}")
-    public ResponseEntity<Void> deleteMyProfile(@PathVariable("userId") Long userId){
-        userProfileService.deleteMyProfile(userId);
+        userProfileService.deleteMyProfile(principal.getUserId());
+
         return ResponseEntity.noContent().build();
     }
 }

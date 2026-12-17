@@ -3,6 +3,7 @@ package com.prem.fitnessbudget.food.service;
 
 import java.util.List;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,6 +24,7 @@ public class FoodServiceImpl implements FoodService {
     private final FoodRepository foodRepository;
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public FoodResponse createFood(FoodRequest request) {
 
         Food food = new Food();
@@ -67,6 +69,7 @@ public class FoodServiceImpl implements FoodService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public FoodResponse updateFood(Long id, FoodRequest request) {
 
         Food food = foodRepository.findById(id)
@@ -91,6 +94,7 @@ public class FoodServiceImpl implements FoodService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public void deactivateFood(Long id) {
 
         Food food = foodRepository.findById(id)

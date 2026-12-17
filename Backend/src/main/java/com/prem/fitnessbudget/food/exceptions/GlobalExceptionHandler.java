@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import com.prem.fitnessbudget.auth.exceptions.EmailAlreadyExistsException;
 import com.prem.fitnessbudget.auth.exceptions.InvalidRefreshTokenException;
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -208,6 +209,19 @@ public class GlobalExceptionHandler {
     ) {
         return buildResponse(
                 HttpStatus.UNAUTHORIZED,
+                ex.getMessage(),
+                request.getRequestURI(),
+                null
+        );
+    }
+
+    @ExceptionHandler(EmailAlreadyExistsException.class)
+    public ResponseEntity<ErrorResponse> handleEmailAlreadyExists(
+            EmailAlreadyExistsException ex,
+            HttpServletRequest request
+    ) {
+        return buildResponse(
+                HttpStatus.CONFLICT,
                 ex.getMessage(),
                 request.getRequestURI(),
                 null

@@ -2,6 +2,7 @@
 package com.prem.fitnessbudget.auth.service;
 
 import com.prem.fitnessbudget.auth.exceptions.EmailAlreadyExistsException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -49,7 +50,15 @@ public class AuthService {
         user.setPassword(passwordEncoder.encode(request.password()));
         user.setRole(Role.USER);
 
-        User savedUser = userRepository.save(user);
+        User savedUser;
+
+        try {
+            savedUser = userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException exception) {
+            throw new EmailAlreadyExistsException(
+                    "An account with this email already exists"
+            );
+        }
 
         NutriBudgetUserPrincipal principal =
                 new NutriBudgetUserPrincipal(savedUser);
