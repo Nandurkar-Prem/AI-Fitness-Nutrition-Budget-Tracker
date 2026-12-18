@@ -43,25 +43,32 @@ public interface ExpenseRepository extends JpaRepository<Expense, Long> {
             ExpenseCategoryType category
     );
 
-    // Total spending under a budget
+    // Total spending under a user's budget
     @Query("""
-            SELECT COALESCE(SUM(e.amount), 0)
-            FROM Expense e
-            WHERE e.budget.id = :budgetId
-            """)
-    BigDecimal getTotalSpentByBudgetId(@Param("budgetId") Long budgetId);
-
-    // Category-wise spending under a budget
-    @Query("""
-            SELECT COALESCE(SUM(e.amount), 0)
-            FROM Expense e
-            WHERE e.budget.id = :budgetId
-            AND e.category = :category
-            """)
-    BigDecimal getTotalSpentByBudgetIdAndCategory(
+        SELECT COALESCE(SUM(e.amount), 0)
+        FROM Expense e
+        WHERE e.budget.id = :budgetId
+        AND e.user.id = :userId
+        """)
+    BigDecimal getTotalSpentByBudgetIdAndUserId(
             @Param("budgetId") Long budgetId,
-            @Param("category") ExpenseCategoryType category
+            @Param("userId") Long userId
     );
+
+    // Category-wise spending under a user's budget
+    @Query("""
+        SELECT COALESCE(SUM(e.amount), 0)
+        FROM Expense e
+        WHERE e.budget.id = :budgetId
+        AND e.user.id = :userId
+        AND e.category = :category
+        """)
+    BigDecimal getTotalSpentByBudgetIdAndCategoryAndUserId(
+            @Param("budgetId") Long budgetId,
+            @Param("category") ExpenseCategoryType category,
+            @Param("userId") Long userId
+    );
+
 
     List<Expense> findAllByUserIdAndExpenseDateBetweenAndCurrencyOrderByExpenseDateDesc(
             Long userId,

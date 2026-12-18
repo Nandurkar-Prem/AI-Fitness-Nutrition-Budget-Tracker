@@ -35,9 +35,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         }
 
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new UserNotFoundException(
-                        "User not found with id: " + userId
-                ));
+                .orElseThrow(() -> new UserNotFoundException(userId));
 
         UserProfile userProfile = new UserProfile();
 

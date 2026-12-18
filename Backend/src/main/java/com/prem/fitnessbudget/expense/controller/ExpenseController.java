@@ -12,6 +12,7 @@ import com.prem.fitnessbudget.expense.dto.request.ExpenseFilterRequest;
 import com.prem.fitnessbudget.expense.dto.request.UpdateExpenseRequest;
 import com.prem.fitnessbudget.expense.dto.response.ExpenseResponse;
 import com.prem.fitnessbudget.expense.service.ExpenseService;
+import com.prem.fitnessbudget.security.SecurityUtils;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -22,17 +23,17 @@ import lombok.RequiredArgsConstructor;
 public class ExpenseController {
 
     private final ExpenseService expenseService;
-
-    // Temporary user ID until JWT integration
-    private static final Long USER_ID = 1L;
+    private final SecurityUtils securityUtils;
 
     // CREATE EXPENSE
     @PostMapping
     public ResponseEntity<ExpenseResponse> createExpense(
             @Valid @RequestBody CreateExpenseRequest request) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         ExpenseResponse response =
-                expenseService.createExpense(USER_ID, request);
+                expenseService.createExpense(userId, request);
 
         return ResponseEntity
                 .status(HttpStatus.CREATED)
@@ -44,8 +45,10 @@ public class ExpenseController {
     public ResponseEntity<ExpenseResponse> getExpenseById(
             @PathVariable Long expenseId) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
-                expenseService.getExpenseById(USER_ID, expenseId)
+                expenseService.getExpenseById(userId, expenseId)
         );
     }
 
@@ -53,8 +56,10 @@ public class ExpenseController {
     @GetMapping
     public ResponseEntity<List<ExpenseResponse>> getAllExpenses() {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
-                expenseService.getAllExpenses(USER_ID)
+                expenseService.getAllExpenses(userId)
         );
     }
 
@@ -63,8 +68,10 @@ public class ExpenseController {
     public ResponseEntity<List<ExpenseResponse>> filterExpenses(
             @ModelAttribute ExpenseFilterRequest request) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
-                expenseService.filterExpenses(USER_ID, request)
+                expenseService.filterExpenses(userId, request)
         );
     }
 
@@ -74,9 +81,10 @@ public class ExpenseController {
             @PathVariable Long expenseId,
             @Valid @RequestBody UpdateExpenseRequest request) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
-                expenseService.updateExpense(
-                        USER_ID, expenseId, request)
+                expenseService.updateExpense(userId, expenseId, request)
         );
     }
 
@@ -85,7 +93,9 @@ public class ExpenseController {
     public ResponseEntity<Void> deleteExpense(
             @PathVariable Long expenseId) {
 
-        expenseService.deleteExpense(USER_ID, expenseId);
+        Long userId = securityUtils.getAuthenticatedUserId();
+
+        expenseService.deleteExpense(userId, expenseId);
 
         return ResponseEntity.noContent().build();
     }

@@ -10,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
@@ -20,6 +21,7 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfigurationSource;
 
 @Configuration
 @RequiredArgsConstructor
@@ -31,6 +33,7 @@ public class SecurityConfig {
     private final PasswordEncoder passwordEncoder;
     private final CustomAuthenticationEntryPoint authenticationEntryPoint;
     private final CustomAccessDeniedHandler accessDeniedHandler;
+    private final CorsConfigurationSource corsConfigurationSource;
 
     @Bean
     public DaoAuthenticationProvider authenticationProvider() {
@@ -57,8 +60,17 @@ public class SecurityConfig {
 
         return http
 
-                // Disable CSRF for our stateless token-based API.
+                // Enable CORS.
+                .cors(cors ->
+                        cors.configurationSource(corsConfigurationSource)
+                )
+
+                // Disable CSRF for stateless JWT API.
                 .csrf(csrf -> csrf.disable())
+
+                // Disable alternative authentication mechanisms.
+                .httpBasic(basic -> basic.disable())
+                .formLogin(form -> form.disable())
 
                 // Configure endpoint authorization.
                 .authorizeHttpRequests(auth -> auth
@@ -68,32 +80,30 @@ public class SecurityConfig {
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/refresh"
                         ).permitAll()
-
+                        .requestMatchers(HttpMethod.GET, "/api/v1/foods/**").permitAll()
                         .anyRequest().authenticated()
                 )
 
+                // Custom authentication and authorization handlers.
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)
                 )
 
-                // Prevent creation of HTTP sessions.
+                // Stateless session management.
                 .sessionManagement(session -> session
-                        .sessionCreationPolicy(
-                                SessionCreationPolicy.STATELESS
-                        )
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
 
-                // Register our authentication provider.
+                // Register authentication provider.
                 .authenticationProvider(authenticationProvider())
 
-                // Execute JWT filter before username/password authentication.
+                // Register JWT filter.
                 .addFilterBefore(
                         jwtAuthenticationFilter,
                         UsernamePasswordAuthenticationFilter.class
                 )
 
-                // Build security configuration.
                 .build();
     }
 }

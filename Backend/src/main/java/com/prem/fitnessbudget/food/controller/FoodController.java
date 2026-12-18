@@ -15,7 +15,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/api/foods")
+@RequestMapping("/api/v1/foods")
 @RequiredArgsConstructor
 public class FoodController {
 

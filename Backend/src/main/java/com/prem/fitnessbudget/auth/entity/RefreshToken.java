@@ -40,6 +40,16 @@ public class RefreshToken {
     @Column(nullable = false)
     private boolean revoked = false;
 
+    @Column(name = "family_id", length = 36)
+    private String familyId;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "replaced_by_token_id")
+    private RefreshToken replacedBy;
+
+    @Column(name = "revoked_at")
+    private LocalDateTime revokedAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -47,4 +57,5 @@ public class RefreshToken {
     protected void onCreate() {
         createdAt = LocalDateTime.now();
     }
+
 }

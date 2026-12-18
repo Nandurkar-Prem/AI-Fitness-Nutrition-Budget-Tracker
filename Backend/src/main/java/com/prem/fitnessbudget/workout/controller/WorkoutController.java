@@ -4,6 +4,7 @@ package com.prem.fitnessbudget.workout.controller;
 import com.prem.fitnessbudget.workout.dto.request.UpsertWorkoutRequest;
 import com.prem.fitnessbudget.workout.dto.response.WorkoutResponse;
 import com.prem.fitnessbudget.workout.service.WorkoutService;
+import com.prem.fitnessbudget.security.SecurityUtils;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -21,104 +22,83 @@ import java.util.List;
 public class WorkoutController {
 
     private final WorkoutService workoutService;
+    private final SecurityUtils securityUtils;
 
-    // CREATE WORKOUT
     @PostMapping
     public ResponseEntity<WorkoutResponse> createWorkout(
-            @Valid @RequestBody UpsertWorkoutRequest request
-    ) {
+            @Valid @RequestBody UpsertWorkoutRequest request) {
 
-        // Temporary user ID until JWT integration.
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         WorkoutResponse response =
                 workoutService.createWorkout(userId, request);
 
-        return ResponseEntity
-                .status(HttpStatus.CREATED)
-                .body(response);
+        return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    // GET ALL WORKOUTS
     @GetMapping
     public ResponseEntity<List<WorkoutResponse>> getAllWorkouts() {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
                 workoutService.getAllWorkouts(userId)
         );
     }
 
-    // GET WORKOUT BY ID
     @GetMapping("/{workoutId}")
     public ResponseEntity<WorkoutResponse> getWorkoutById(
-            @PathVariable Long workoutId
-    ) {
+            @PathVariable Long workoutId) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
                 workoutService.getWorkoutById(userId, workoutId)
         );
     }
 
-    // GET WORKOUTS BY DATE
     @GetMapping("/date/{date}")
     public ResponseEntity<List<WorkoutResponse>> getWorkoutsByDate(
-            @PathVariable LocalDate date
-    ) {
+            @PathVariable LocalDate date) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
                 workoutService.getWorkoutsByDate(userId, date)
         );
     }
 
-    // GET WORKOUTS BY DATE RANGE
     @GetMapping("/date-range")
     public ResponseEntity<List<WorkoutResponse>> getWorkoutsBetweenDates(
             @RequestParam LocalDate startDate,
-            @RequestParam LocalDate endDate
-    ) {
+            @RequestParam LocalDate endDate) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
                 workoutService.getWorkoutsBetweenDates(
-                        userId,
-                        startDate,
-                        endDate
+                        userId, startDate, endDate
                 )
         );
     }
 
-    // UPDATE WORKOUT
     @PutMapping("/{workoutId}")
     public ResponseEntity<WorkoutResponse> updateWorkout(
             @PathVariable Long workoutId,
-            @Valid @RequestBody UpsertWorkoutRequest request
-    ) {
+            @Valid @RequestBody UpsertWorkoutRequest request) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
-                workoutService.updateWorkout(
-                        userId,
-                        workoutId,
-                        request
-                )
+                workoutService.updateWorkout(userId, workoutId, request)
         );
     }
 
-    // DELETE WORKOUT
     @DeleteMapping("/{workoutId}")
     public ResponseEntity<Void> deleteWorkout(
-            @PathVariable Long workoutId
-    ) {
+            @PathVariable Long workoutId) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         workoutService.deleteWorkout(userId, workoutId);
 

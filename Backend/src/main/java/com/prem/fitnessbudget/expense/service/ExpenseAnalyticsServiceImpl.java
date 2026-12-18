@@ -227,7 +227,8 @@ public class ExpenseAnalyticsServiceImpl implements ExpenseAnalyticsService {
         Budget budget = getBudget(userId, budgetId);
 
         BigDecimal totalSpent =
-                expenseRepository.getTotalSpentByBudgetId(budgetId);
+                expenseRepository.getTotalSpentByBudgetIdAndUserId(
+                        budgetId, userId);
 
         BigDecimal remaining = budget.getTotalAmount()
                 .subtract(totalSpent);
@@ -280,8 +281,8 @@ public class ExpenseAnalyticsServiceImpl implements ExpenseAnalyticsService {
                     budgetCategory.getAllocatedAmount();
 
             BigDecimal spent =
-                    expenseRepository.getTotalSpentByBudgetIdAndCategory(
-                            budgetId, category);
+                    expenseRepository.getTotalSpentByBudgetIdAndCategoryAndUserId(
+                            budgetId, category, userId);
 
             BigDecimal remaining = allocated.subtract(spent);
 

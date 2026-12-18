@@ -1,6 +1,7 @@
 
 package com.prem.fitnessbudget.workout.controller;
 
+import com.prem.fitnessbudget.security.SecurityUtils;
 import com.prem.fitnessbudget.workout.dto.request.UpsertWorkoutSetRequest;
 import com.prem.fitnessbudget.workout.dto.response.WorkoutSetResponse;
 import com.prem.fitnessbudget.workout.service.WorkoutSetService;
@@ -22,6 +23,7 @@ import java.util.List;
 public class WorkoutSetController {
 
     private final WorkoutSetService workoutSetService;
+    private final SecurityUtils securityUtils;
 
     // ADD WORKOUT SET
     @PostMapping
@@ -31,8 +33,7 @@ public class WorkoutSetController {
             @Valid @RequestBody UpsertWorkoutSetRequest request
     ) {
 
-        // Temporary user ID until JWT integration.
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         WorkoutSetResponse response =
                 workoutSetService.addWorkoutSet(
@@ -54,7 +55,7 @@ public class WorkoutSetController {
             @PathVariable Long workoutExerciseId
     ) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
                 workoutSetService.getWorkoutSets(
@@ -73,7 +74,7 @@ public class WorkoutSetController {
             @PathVariable Long setId
     ) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
                 workoutSetService.getWorkoutSetById(
@@ -94,7 +95,7 @@ public class WorkoutSetController {
             @Valid @RequestBody UpsertWorkoutSetRequest request
     ) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
                 workoutSetService.updateWorkoutSet(
@@ -115,7 +116,7 @@ public class WorkoutSetController {
             @PathVariable Long setId
     ) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         workoutSetService.deleteWorkoutSet(
                 userId,

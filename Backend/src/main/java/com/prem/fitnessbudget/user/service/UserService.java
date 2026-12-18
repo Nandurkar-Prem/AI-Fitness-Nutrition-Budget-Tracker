@@ -1,19 +1,18 @@
-package com.prem.fitnessbudget.user.service;
 
-import com.prem.fitnessbudget.user.dto.UserRequest;
-import com.prem.fitnessbudget.user.dto.UserResponse;
+package com.prem.fitnessbudget.user.service;
 
 import java.util.List;
 
-public interface UserService {
+import com.prem.fitnessbudget.user.dto.UserResponse;
+import com.prem.fitnessbudget.user.dto.UserUpdateRequest;
 
-    UserResponse createUser(UserRequest request);
+public interface UserService {
 
     UserResponse getUserById(Long id);
 
     List<UserResponse> getAllUsers();
 
-    UserResponse updateUser(Long id ,UserRequest request);
+    UserResponse updateUser(Long id, UserUpdateRequest request);
 
     void deleteUser(Long id);
 }

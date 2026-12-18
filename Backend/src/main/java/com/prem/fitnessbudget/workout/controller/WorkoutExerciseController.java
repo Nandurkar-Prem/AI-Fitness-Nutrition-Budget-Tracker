@@ -1,6 +1,7 @@
 
 package com.prem.fitnessbudget.workout.controller;
 
+import com.prem.fitnessbudget.security.SecurityUtils;
 import com.prem.fitnessbudget.workout.dto.request.AddWorkoutExerciseRequest;
 import com.prem.fitnessbudget.workout.dto.request.UpdateWorkoutExerciseRequest;
 import com.prem.fitnessbudget.workout.dto.response.WorkoutExerciseResponse;
@@ -21,16 +22,16 @@ import java.util.List;
 public class WorkoutExerciseController {
 
     private final WorkoutExerciseService workoutExerciseService;
+    private final SecurityUtils securityUtils;
 
-    // ADD EXERCISE TO WORKOUT
+    // ADD EXERCISE TO WORKOUTS
     @PostMapping
     public ResponseEntity<WorkoutExerciseResponse> addExerciseToWorkout(
             @PathVariable Long workoutId,
             @Valid @RequestBody AddWorkoutExerciseRequest request
     ) {
 
-        // Temporary user ID until JWT integration.
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         WorkoutExerciseResponse response =
                 workoutExerciseService.addExerciseToWorkout(
@@ -50,7 +51,7 @@ public class WorkoutExerciseController {
             @PathVariable Long workoutId
     ) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
                 workoutExerciseService.getWorkoutExercises(
@@ -67,7 +68,7 @@ public class WorkoutExerciseController {
             @PathVariable Long workoutExerciseId
     ) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
                 workoutExerciseService.getWorkoutExerciseById(
@@ -86,7 +87,7 @@ public class WorkoutExerciseController {
             @Valid @RequestBody UpdateWorkoutExerciseRequest request
     ) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         return ResponseEntity.ok(
                 workoutExerciseService.updateWorkoutExercise(
@@ -105,7 +106,7 @@ public class WorkoutExerciseController {
             @PathVariable Long workoutExerciseId
     ) {
 
-        Long userId = 1L;
+        Long userId = securityUtils.getAuthenticatedUserId();
 
         workoutExerciseService.removeExerciseFromWorkout(
                 userId,

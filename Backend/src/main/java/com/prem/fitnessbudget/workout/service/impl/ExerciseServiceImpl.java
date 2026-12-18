@@ -12,6 +12,7 @@ import jakarta.persistence.EntityNotFoundException;
 
 import lombok.RequiredArgsConstructor;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,6 +26,7 @@ public class ExerciseServiceImpl implements ExerciseService {
     private final ExerciseRepository exerciseRepository;
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ExerciseResponse createExercise(
             UpsertExerciseRequest request
     ) {
@@ -41,6 +43,7 @@ public class ExerciseServiceImpl implements ExerciseService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public ExerciseResponse updateExercise(
             Long exerciseId,
             UpsertExerciseRequest request
@@ -116,6 +119,7 @@ public class ExerciseServiceImpl implements ExerciseService {
     }
 
     @Override
+    @PreAuthorize("hasRole('ADMIN')")
     public void deactivateExercise(Long exerciseId) {
 
         Exercise exercise = getExerciseEntity(exerciseId);

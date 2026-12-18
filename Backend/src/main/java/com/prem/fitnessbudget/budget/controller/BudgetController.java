@@ -7,15 +7,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import com.prem.fitnessbudget.budget.dto.request.BudgetCategoryRequest;
 import com.prem.fitnessbudget.budget.dto.request.CreateBudgetRequest;
@@ -24,6 +16,7 @@ import com.prem.fitnessbudget.budget.dto.response.BudgetCategoryResponse;
 import com.prem.fitnessbudget.budget.dto.response.BudgetResponse;
 import com.prem.fitnessbudget.budget.enums.BudgetCategoryType;
 import com.prem.fitnessbudget.budget.service.BudgetService;
+import com.prem.fitnessbudget.security.SecurityUtils;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,51 +27,39 @@ import lombok.RequiredArgsConstructor;
 public class BudgetController {
 
     private final BudgetService budgetService;
-
-    // Temporary user ID until JWT authentication is implemented
-    private static final Long USER_ID = 1L;
-
-    // --------------------------------------------------
-    // CREATE BUDGET
-    // --------------------------------------------------
+    private final SecurityUtils securityUtils;
 
     @PostMapping
     public ResponseEntity<BudgetResponse> createBudget(
             @Valid @RequestBody CreateBudgetRequest request) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         BudgetResponse response =
-                budgetService.createBudget(USER_ID, request);
+                budgetService.createBudget(userId, request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
-    // --------------------------------------------------
-    // GET ALL BUDGETS
-    // --------------------------------------------------
-
     @GetMapping
     public ResponseEntity<List<BudgetResponse>> getAllBudgets() {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
-                budgetService.getAllBudgets(USER_ID)
+                budgetService.getAllBudgets(userId)
         );
     }
-
-    // --------------------------------------------------
-    // GET ACTIVE BUDGETS
-    // --------------------------------------------------
 
     @GetMapping("/active")
     public ResponseEntity<List<BudgetResponse>> getActiveBudgets() {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
-                budgetService.getActiveBudgets(USER_ID)
+                budgetService.getActiveBudgets(userId)
         );
     }
-
-    // --------------------------------------------------
-    // GET BUDGETS BY DATE RANGE
-    // --------------------------------------------------
 
     @GetMapping("/date-range")
     public ResponseEntity<List<BudgetResponse>> getBudgetsByDateRange(
@@ -90,81 +71,61 @@ public class BudgetController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate endDate) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
                 budgetService.getBudgetsByDateRange(
-                        USER_ID,
-                        startDate,
-                        endDate
+                        userId, startDate, endDate
                 )
         );
     }
-
-    // --------------------------------------------------
-    // GET BUDGET BY ID
-    // --------------------------------------------------
 
     @GetMapping("/{budgetId}")
     public ResponseEntity<BudgetResponse> getBudgetById(
             @PathVariable Long budgetId) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
-                budgetService.getBudgetById(USER_ID, budgetId)
+                budgetService.getBudgetById(userId, budgetId)
         );
     }
-
-    // --------------------------------------------------
-    // UPDATE BUDGET
-    // --------------------------------------------------
 
     @PutMapping("/{budgetId}")
     public ResponseEntity<BudgetResponse> updateBudget(
             @PathVariable Long budgetId,
             @Valid @RequestBody UpdateBudgetRequest request) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
-                budgetService.updateBudget(
-                        USER_ID,
-                        budgetId,
-                        request
-                )
+                budgetService.updateBudget(userId, budgetId, request)
         );
     }
-
-    // --------------------------------------------------
-    // DEACTIVATE BUDGET
-    // --------------------------------------------------
 
     @DeleteMapping("/{budgetId}")
     public ResponseEntity<Void> deactivateBudget(
             @PathVariable Long budgetId) {
 
-        budgetService.deactivateBudget(USER_ID, budgetId);
+        Long userId = securityUtils.getAuthenticatedUserId();
+
+        budgetService.deactivateBudget(userId, budgetId);
 
         return ResponseEntity.noContent().build();
     }
-
-    // --------------------------------------------------
-    // ADD CATEGORY
-    // --------------------------------------------------
 
     @PostMapping("/{budgetId}/categories")
     public ResponseEntity<BudgetCategoryResponse> addCategory(
             @PathVariable Long budgetId,
             @Valid @RequestBody BudgetCategoryRequest request) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         BudgetCategoryResponse response =
-                budgetService.addCategory(
-                        USER_ID,
-                        budgetId,
-                        request
-                );
+                budgetService.addCategory(userId, budgetId, request);
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
-
-    // --------------------------------------------------
-    // UPDATE CATEGORY ALLOCATION
-    // --------------------------------------------------
 
     @PutMapping("/{budgetId}/categories/{category}")
     public ResponseEntity<BudgetCategoryResponse> updateCategoryAllocation(
@@ -172,30 +133,23 @@ public class BudgetController {
             @PathVariable BudgetCategoryType category,
             @Valid @RequestBody BudgetCategoryRequest request) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
                 budgetService.updateCategoryAllocation(
-                        USER_ID,
-                        budgetId,
-                        category,
-                        request
+                        userId, budgetId, category, request
                 )
         );
     }
-
-    // --------------------------------------------------
-    // REMOVE CATEGORY
-    // --------------------------------------------------
 
     @DeleteMapping("/{budgetId}/categories/{category}")
     public ResponseEntity<Void> removeCategory(
             @PathVariable Long budgetId,
             @PathVariable BudgetCategoryType category) {
 
-        budgetService.removeCategory(
-                USER_ID,
-                budgetId,
-                category
-        );
+        Long userId = securityUtils.getAuthenticatedUserId();
+
+        budgetService.removeCategory(userId, budgetId, category);
 
         return ResponseEntity.noContent().build();
     }

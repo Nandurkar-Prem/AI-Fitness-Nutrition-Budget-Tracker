@@ -4,7 +4,11 @@ package com.prem.fitnessbudget.expense.controller;
 import java.util.List;
 
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 import com.prem.fitnessbudget.expense.dto.response.BudgetCategorySpendingResponse;
 import com.prem.fitnessbudget.expense.dto.response.BudgetExpenseSummaryResponse;
@@ -13,6 +17,7 @@ import com.prem.fitnessbudget.expense.dto.response.ExpenseAnalyticsResponse;
 import com.prem.fitnessbudget.expense.dto.response.MonthlyExpenseSummaryResponse;
 import com.prem.fitnessbudget.expense.dto.response.MonthlySpendingTrendResponse;
 import com.prem.fitnessbudget.expense.service.ExpenseAnalyticsService;
+import com.prem.fitnessbudget.security.SecurityUtils;
 
 import lombok.RequiredArgsConstructor;
 
@@ -22,9 +27,7 @@ import lombok.RequiredArgsConstructor;
 public class ExpenseAnalyticsController {
 
     private final ExpenseAnalyticsService analyticsService;
-
-    // Temporary user ID until JWT integration
-    private static final Long USER_ID = 1L;
+    private final SecurityUtils securityUtils;
 
     // MONTHLY SUMMARY
     @GetMapping("/monthly")
@@ -33,9 +36,11 @@ public class ExpenseAnalyticsController {
             @RequestParam int month,
             @RequestParam String currency) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
                 analyticsService.getMonthlySummary(
-                        USER_ID, year, month, currency)
+                        userId, year, month, currency)
         );
     }
 
@@ -46,9 +51,11 @@ public class ExpenseAnalyticsController {
             @RequestParam int month,
             @RequestParam String currency) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
                 analyticsService.getCategorySummary(
-                        USER_ID, year, month, currency)
+                        userId, year, month, currency)
         );
     }
 
@@ -59,9 +66,11 @@ public class ExpenseAnalyticsController {
             @RequestParam int month,
             @RequestParam String currency) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
                 analyticsService.getExpenseAnalytics(
-                        USER_ID, year, month, currency)
+                        userId, year, month, currency)
         );
     }
 
@@ -71,9 +80,11 @@ public class ExpenseAnalyticsController {
             @RequestParam int year,
             @RequestParam String currency) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
                 analyticsService.getMonthlySpendingTrends(
-                        USER_ID, year, currency)
+                        userId, year, currency)
         );
     }
 
@@ -82,9 +93,11 @@ public class ExpenseAnalyticsController {
     public ResponseEntity<BudgetExpenseSummaryResponse> getBudgetExpenseSummary(
             @PathVariable Long budgetId) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
                 analyticsService.getBudgetExpenseSummary(
-                        USER_ID, budgetId)
+                        userId, budgetId)
         );
     }
 
@@ -93,9 +106,11 @@ public class ExpenseAnalyticsController {
     public ResponseEntity<List<BudgetCategorySpendingResponse>> getBudgetCategorySpending(
             @PathVariable Long budgetId) {
 
+        Long userId = securityUtils.getAuthenticatedUserId();
+
         return ResponseEntity.ok(
                 analyticsService.getBudgetCategorySpending(
-                        USER_ID, budgetId)
+                        userId, budgetId)
         );
     }
 }
