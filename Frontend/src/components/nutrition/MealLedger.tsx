@@ -8,13 +8,16 @@ import {
   Utensils,
 } from "lucide-react";
 
+import {
+  CATEGORY_LABELS,
+  DIETARY_LABELS,
+  UNIT_LABELS,
+  type DietaryType,
+} from "../types/food.types";
 import type {
-  DietaryType,
-  FoodCategory,
   MealItemResponse,
   MealResponse,
   MealType,
-  NutritionUnit,
   UpdateMealItemRequest,
 } from "../types/nutrition.types";
 
@@ -36,68 +39,17 @@ const FILTER_TABS: { value: MealFilterTab; label: string }[] = [
   { value: "SNACK", label: "Snacks" },
 ];
 
-const UNIT_SHORT: Record<NutritionUnit, string> = {
-  GRAM: "g",
-  ML: "ml",
-  PIECE: "pc",
-  SERVING: "srv",
-  CUP: "cup",
-  TBSP: "tbsp",
-};
-
-const DIET_DOT_STYLES: Record<DietaryType, { dot: string; label: string }> = {
-  VEG: { dot: "bg-emerald-500", label: "Vegetarian" },
-  VEGAN: { dot: "bg-green-400", label: "Vegan" },
-  EGGETARIAN: { dot: "bg-amber-400", label: "Eggetarian" },
-  NON_VEG: { dot: "bg-rose-500", label: "Non-Vegetarian" },
-};
-
-const CATEGORY_BADGE: Record<FoodCategory, { label: string; className: string }> = {
-  GRAINS: {
-    label: "Grains",
-    className:
-      "bg-amber-50 text-amber-700 dark:bg-amber-500/12 dark:text-amber-300",
-  },
-  PROTEIN: {
-    label: "Protein",
-    className:
-      "bg-cyan-50 text-cyan-700 dark:bg-cyan-500/12 dark:text-cyan-300",
-  },
-  DAIRY: {
-    label: "Dairy",
-    className:
-      "bg-sky-50 text-sky-700 dark:bg-sky-500/12 dark:text-sky-300",
-  },
-  VEGETABLES: {
-    label: "Vegetables",
-    className:
-      "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/12 dark:text-emerald-300",
-  },
-  FRUITS: {
-    label: "Fruits",
-    className:
-      "bg-rose-50 text-rose-700 dark:bg-rose-500/12 dark:text-rose-300",
-  },
-  NUTS_SEEDS: {
-    label: "Nuts & Seeds",
-    className:
-      "bg-orange-50 text-orange-700 dark:bg-orange-500/12 dark:text-orange-300",
-  },
-  SUPERFOODS: {
-    label: "Superfoods",
-    className:
-      "bg-teal-50 text-teal-700 dark:bg-teal-500/12 dark:text-teal-300",
-  },
-  BEVERAGES: {
-    label: "Beverages",
-    className:
-      "bg-indigo-50 text-indigo-700 dark:bg-indigo-500/12 dark:text-indigo-300",
-  },
-  OTHER: {
-    label: "Other",
-    className:
-      "bg-slate-100 text-slate-600 dark:bg-white/[0.08] dark:text-slate-300",
-  },
+const getDietDotClass = (type?: DietaryType): string => {
+  switch (type) {
+    case "VEGETARIAN":
+      return "bg-emerald-500";
+    case "VEGAN":
+      return "bg-green-400";
+    case "NON_VEGETARIAN":
+      return "bg-rose-500";
+    default:
+      return "bg-slate-400";
+  }
 };
 
 const formatMacro = (value: number): string =>
@@ -117,14 +69,7 @@ function MealItemRow({
   disabled = false,
 }: MealItemRowProps) {
   const [draftQty, setDraftQty] = useState<string>(String(item.quantity));
-  const [prevQuantity, setPrevQuantity] = useState<number>(item.quantity);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  // Sync draft value if item quantity changes externally
-  if (item.quantity !== prevQuantity) {
-    setPrevQuantity(item.quantity);
-    setDraftQty(String(item.quantity));
-  }
 
   const handleCommit = () => {
     const parsed = Number(draftQty);
@@ -137,8 +82,12 @@ function MealItemRow({
     }
   };
 
-  const dietMeta = DIET_DOT_STYLES[item.dietaryType];
-  const categoryMeta = CATEGORY_BADGE[item.category];
+  const dietLabel = item.dietaryType
+    ? DIETARY_LABELS[item.dietaryType] ?? item.dietaryType
+    : "Food";
+  const categoryLabel = item.category
+    ? CATEGORY_LABELS[item.category] ?? item.category
+    : null;
 
   return (
     <tr className="group border-b border-slate-100 transition hover:bg-slate-50/70 last:border-b-0 dark:border-white/[0.05] dark:hover:bg-white/[0.02]">
@@ -146,17 +95,17 @@ function MealItemRow({
       <td className="py-2.5 pr-3 pl-4">
         <div className="flex items-center gap-2">
           <span
-            title={dietMeta.label}
-            className={`h-2 w-2 shrink-0 rounded-full ${dietMeta.dot}`}
+            title={dietLabel}
+            className={`h-2 w-2 shrink-0 rounded-full ${getDietDotClass(item.dietaryType)}`}
           />
           <span className="font-medium text-slate-800 dark:text-slate-100">
             {item.foodName}
           </span>
-          <span
-            className={`hidden rounded-md px-1.5 py-0.5 text-[10px] font-semibold sm:inline-block ${categoryMeta.className}`}
-          >
-            {categoryMeta.label}
-          </span>
+          {categoryLabel && (
+            <span className="hidden rounded-md bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 sm:inline-block dark:bg-white/[0.08] dark:text-slate-300">
+              {categoryLabel}
+            </span>
+          )}
         </div>
       </td>
 
@@ -166,7 +115,7 @@ function MealItemRow({
           <input
             ref={inputRef}
             type="number"
-            min={1}
+            min={0.001}
             step="any"
             disabled={disabled}
             value={draftQty}
@@ -181,10 +130,10 @@ function MealItemRow({
               }
             }}
             aria-label={`Quantity for ${item.foodName}`}
-            className="w-12 bg-transparent text-right text-xs font-semibold text-slate-800 tabular-nums focus:outline-none dark:text-slate-100 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            className="w-14 bg-transparent text-right text-xs font-semibold text-slate-800 tabular-nums focus:outline-none dark:text-slate-100 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           />
           <span className="ml-1.5 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-            {UNIT_SHORT[item.unit]}
+            {UNIT_LABELS[item.unit] ?? item.unit}
           </span>
         </div>
       </td>
@@ -251,8 +200,8 @@ export default function MealLedger({
   const [expandedMeals, setExpandedMeals] = useState<Record<MealType, boolean>>({
     BREAKFAST: true,
     LUNCH: true,
-    DINNER: false,
-    SNACK: false,
+    DINNER: true,
+    SNACK: true,
   });
 
   const toggleMeal = (mealType: MealType) => {
@@ -316,7 +265,7 @@ export default function MealLedger({
 
           return (
             <div
-              key={meal.id}
+              key={meal.mealType}
               className="overflow-hidden rounded-xl border border-slate-200/85 bg-slate-50/40 dark:border-white/[0.07] dark:bg-[#0D111A]"
             >
               {/* Accordion Header */}
@@ -414,18 +363,18 @@ export default function MealLedger({
                           <tbody>
                             {meal.items.map((item) => (
                               <MealItemRow
-                                key={item.id}
+                                key={`${item.id}-${item.quantity}`}
                                 item={item}
                                 disabled={isUpdating}
                                 onCommitQuantity={(nextQty) =>
                                   onUpdateItem({
-                                    mealId: meal.id,
+                                    mealId: item.mealId,
                                     itemId: item.id,
                                     quantity: nextQty,
                                     unit: item.unit,
                                   })
                                 }
-                                onDelete={() => onDeleteItem(meal.id, item.id)}
+                                onDelete={() => onDeleteItem(item.mealId, item.id)}
                               />
                             ))}
                           </tbody>

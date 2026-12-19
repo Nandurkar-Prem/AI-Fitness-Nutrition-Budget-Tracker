@@ -1,123 +1,99 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { mealsService } from "../services/mealService";
-import type {
-  CreateMealTemplateRequest,
-  MealTemplateResponse,
-  MealType,
-  UpdateMealTemplateRequest,
-  YesterdayMealSlot,
-} from "../components/types/meals";
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { mealApi } from '../services/mealApi';
+import type { MealRequest, MealType } from '../components/types/meal.types';
 
-export const MEALS_QUERY_KEYS = {
-  all: ["meals"] as const,
-  templates: ["meals", "templates"] as const,
-  catalog: ["meals", "catalog"] as const,
-  yesterdaySlots: ["meals", "yesterday-slots"] as const,
-  todayLogs: ["meals", "today-logs"] as const,
+export const mealKeys = {
+  all: ['meals'] as const,
+  lists: () => [...mealKeys.all, 'list'] as const,
+  byDate: (date: string) => [...mealKeys.lists(), 'date', date] as const,
+  byDateRange: (startDate: string, endDate: string) =>
+    [...mealKeys.lists(), 'range', startDate, endDate] as const,
+  byType: (mealType: MealType) =>
+    [...mealKeys.lists(), 'type', mealType] as const,
+  details: () => [...mealKeys.all, 'detail'] as const,
+  detail: (id: number) => [...mealKeys.details(), id] as const,
 };
 
-export function useMealTemplates() {
+export function useMeals() {
   return useQuery({
-    queryKey: MEALS_QUERY_KEYS.templates,
-    queryFn: () => mealsService.getMealTemplates(),
+    queryKey: mealKeys.lists(),
+    queryFn: mealApi.getAll,
+    staleTime: 30_000,
   });
 }
 
-export function useFoodCatalog() {
+export function useMealsByDate(date: string) {
   return useQuery({
-    queryKey: MEALS_QUERY_KEYS.catalog,
-    queryFn: () => mealsService.getFoodCatalog(),
+    queryKey: mealKeys.byDate(date),
+    queryFn: () => mealApi.getByDate(date),
+    enabled: Boolean(date),
+    staleTime: 30_000,
   });
 }
 
-export function useYesterdaySlots() {
+export function useMealsByDateRange(startDate: string, endDate: string) {
   return useQuery({
-    queryKey: MEALS_QUERY_KEYS.yesterdaySlots,
-    queryFn: () => mealsService.getYesterdaySlots(),
+    queryKey: mealKeys.byDateRange(startDate, endDate),
+    queryFn: () => mealApi.getByDateRange(startDate, endDate),
+    enabled: Boolean(startDate && endDate),
+    staleTime: 30_000,
   });
 }
 
-export function useTodayMealLogs() {
+export function useMealsByType(mealType: MealType | null) {
   return useQuery({
-    queryKey: MEALS_QUERY_KEYS.todayLogs,
-    queryFn: () => mealsService.getTodayLogs(),
+    queryKey: mealKeys.byType(mealType ?? 'BREAKFAST'),
+    queryFn: () => mealApi.getByType(mealType!),
+    enabled: Boolean(mealType),
+    staleTime: 30_000,
   });
 }
 
-export function useCreateMealTemplate() {
+export function useMealById(mealId: number | null) {
+  return useQuery({
+    queryKey: mealKeys.detail(mealId ?? 0),
+    queryFn: () => mealApi.getById(mealId!),
+    enabled: mealId !== null && mealId > 0,
+  });
+}
+
+export function useCreateMeal() {
   const queryClient = useQueryClient();
+
   return useMutation({
-    mutationFn: (payload: CreateMealTemplateRequest) =>
-      mealsService.createMealTemplate(payload),
-    onSuccess: (created) => {
-      queryClient.setQueryData<MealTemplateResponse[]>(
-        MEALS_QUERY_KEYS.templates,
-        (prev) => (prev ? [created, ...prev] : [created])
-      );
-      queryClient.invalidateQueries({ queryKey: MEALS_QUERY_KEYS.templates });
+    mutationFn: (payload: MealRequest) => mealApi.create(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: mealKeys.all });
     },
   });
 }
 
-export function useUpdateMealTemplate() {
+export function useUpdateMeal() {
   const queryClient = useQueryClient();
+
   return useMutation({
     mutationFn: ({
-      id,
+      mealId,
       payload,
     }: {
-      id: number;
-      payload: UpdateMealTemplateRequest;
-    }) => mealsService.updateMealTemplate(id, payload),
-    onSuccess: (updated) => {
-      queryClient.setQueryData<MealTemplateResponse[]>(
-        MEALS_QUERY_KEYS.templates,
-        (prev) =>
-          prev ? prev.map((m) => (m.id === updated.id ? updated : m)) : [updated]
-      );
-      queryClient.invalidateQueries({ queryKey: MEALS_QUERY_KEYS.templates });
+      mealId: number;
+      payload: MealRequest;
+    }) => mealApi.update(mealId, payload),
+    onSuccess: (updatedMeal) => {
+      queryClient.setQueryData(mealKeys.detail(updatedMeal.id), updatedMeal);
+      queryClient.invalidateQueries({ queryKey: mealKeys.all });
     },
   });
 }
 
-export function useDeleteMealTemplate() {
+export function useDeleteMeal() {
   const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: number) => mealsService.deleteMealTemplate(id),
-    onSuccess: (_data, id) => {
-      queryClient.setQueryData<MealTemplateResponse[]>(
-        MEALS_QUERY_KEYS.templates,
-        (prev) => (prev ? prev.filter((m) => m.id !== id) : [])
-      );
-      queryClient.invalidateQueries({ queryKey: MEALS_QUERY_KEYS.templates });
-    },
-  });
-}
 
-export function useLogMealTemplateToToday() {
-  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (meal: MealTemplateResponse) =>
-      mealsService.logMealTemplateToToday(meal),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: MEALS_QUERY_KEYS.templates });
-      queryClient.invalidateQueries({ queryKey: MEALS_QUERY_KEYS.todayLogs });
-    },
-  });
-}
-
-export function useQuickCopyYesterdaySlot() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({
-      slot,
-      targetMealType,
-    }: {
-      slot: YesterdayMealSlot;
-      targetMealType?: MealType;
-    }) => mealsService.quickCopyYesterdaySlot(slot, targetMealType),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: MEALS_QUERY_KEYS.todayLogs });
+    mutationFn: (mealId: number) => mealApi.delete(mealId),
+    onSuccess: (_data, mealId) => {
+      queryClient.removeQueries({ queryKey: mealKeys.detail(mealId) });
+      queryClient.invalidateQueries({ queryKey: mealKeys.all });
     },
   });
 }

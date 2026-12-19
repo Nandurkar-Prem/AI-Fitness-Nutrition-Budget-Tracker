@@ -3,6 +3,7 @@ package com.prem.fitnessbudget.food.dto;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.List;
 
 import com.prem.fitnessbudget.food.enums.DietaryType;
 import com.prem.fitnessbudget.food.enums.FoodCategory;
@@ -32,6 +33,10 @@ public class FoodResponse {
     private DietaryType dietaryType;
 
     private Boolean active;
+
+    private String imageUrl;
+
+    private List<String> nutrientHighlights;
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;

@@ -1,6 +1,6 @@
-
 package com.prem.fitnessbudget.user.controller;
 
+import com.prem.fitnessbudget.security.NutriBudgetUserPrincipal;
 import com.prem.fitnessbudget.user.dto.UserResponse;
 import com.prem.fitnessbudget.user.dto.UserUpdateRequest;
 import com.prem.fitnessbudget.user.service.UserService;
@@ -8,6 +8,7 @@ import com.prem.fitnessbudget.user.service.UserService;
 import jakarta.validation.Valid;
 
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -20,6 +21,13 @@ public class UserController {
 
     public UserController(UserService userService) {
         this.userService = userService;
+    }
+
+    @GetMapping("/me")
+    public ResponseEntity<UserResponse> getCurrentUser(
+            @AuthenticationPrincipal NutriBudgetUserPrincipal principal) {
+
+        return ResponseEntity.ok(userService.getUserById(principal.getUserId()));
     }
 
     @GetMapping("/{id}")

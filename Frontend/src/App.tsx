@@ -1,28 +1,40 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate } from 'react-router-dom';
 
-import { ThemeProvider } from "./context/ThemeProvider";
-import DashboardLayout from "./components/dashboard/layout/DashboardLayout";
-import Dashboard from "./components/pages/Dashboard";
-import Nutrition from "./components/pages/Nutrition";
-import { FoodLibraryPage } from "./components/pages/FoodLibraryPage";
-import MealsPage from "./components/pages/MealsPage";
+import { ProtectedRoute } from './routes/ProtectedRoute';
+import { PublicOnlyRoute } from './routes/PublicOnlyRoute';
+import { LoginPage } from './components/pages/LoginPage';
+import { RegisterPage } from './components/pages/RegisterPage';
+import DashboardLayout from './components/dashboard/layout/DashboardLayout';
+import Dashboard from './components/pages/Dashboard';
+import Nutrition from './components/pages/Nutrition';
+import { FoodLibraryPage } from './components/pages/FoodLibraryPage';
+import MealsPage from './components/pages/MealsPage';
+import { Workouts } from './components/pages/Workouts';
 
 function App() {
   return (
-    <ThemeProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route element={<DashboardLayout />}>
-            <Route path="/dashboard" element={<Dashboard />} />
-            <Route path="/nutrition" element={<Nutrition />} />
-            <Route path="/food" element={<FoodLibraryPage />} />
-            <Route path="/meals" element={<MealsPage />} /> 
-          </Route>
+    <Routes>
+      {/* Public-only auth routes */}
+      <Route element={<PublicOnlyRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
 
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </ThemeProvider>
+      {/* Protected app routes */}
+      <Route element={<ProtectedRoute />}>
+        <Route element={<DashboardLayout />}>
+          <Route path="/dashboard" element={<Dashboard />} />
+          <Route path="/nutrition" element={<Nutrition />} />
+          <Route path="/food" element={<FoodLibraryPage />} />
+          <Route path="/meals" element={<MealsPage />} />
+          <Route path="/workouts" element={<Workouts />} />
+        </Route>
+      </Route>
+
+      {/* Default & fallback redirects */}
+      <Route path="/" element={<Navigate to="/dashboard" replace />} />
+      <Route path="*" element={<Navigate to="/dashboard" replace />} />
+    </Routes>
   );
 }
 

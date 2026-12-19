@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import com.prem.fitnessbudget.food.dto.FoodRequest;
@@ -15,7 +16,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/api/v1/foods")
+@RequestMapping("/api/foods")
 @RequiredArgsConstructor
 public class FoodController {
 
@@ -23,6 +24,7 @@ public class FoodController {
 
     // Create a new food
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<FoodResponse> createFood(
             @Valid @RequestBody FoodRequest request) {
 
@@ -48,6 +50,7 @@ public class FoodController {
 
     // Update existing food
     @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<FoodResponse> updateFood(
             @PathVariable Long id,
             @Valid @RequestBody FoodRequest request) {
@@ -57,6 +60,7 @@ public class FoodController {
 
     // Deactivate food
     @PatchMapping("/{id}/deactivate")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deactivateFood(
             @PathVariable Long id) {
 

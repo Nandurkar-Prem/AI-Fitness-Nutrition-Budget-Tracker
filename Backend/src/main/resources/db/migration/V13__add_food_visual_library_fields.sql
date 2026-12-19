@@ -1,0 +1,3 @@
+ALTER TABLE foods
+    ADD COLUMN image_url VARCHAR(500) NULL,
+ADD COLUMN nutrient_highlights VARCHAR(300) NULL;

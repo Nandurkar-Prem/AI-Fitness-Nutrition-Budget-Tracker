@@ -1,7 +1,10 @@
 
 package com.prem.fitnessbudget.food.service;
 
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
+import java.util.stream.Collectors;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -12,7 +15,6 @@ import com.prem.fitnessbudget.food.dto.FoodResponse;
 import com.prem.fitnessbudget.food.entity.Food;
 import com.prem.fitnessbudget.food.exceptions.FoodNotFoundException;
 import com.prem.fitnessbudget.food.repository.FoodRepository;
-import com.prem.fitnessbudget.food.service.FoodService;
 
 import lombok.RequiredArgsConstructor;
 
@@ -40,6 +42,12 @@ public class FoodServiceImpl implements FoodService {
         food.setFats(request.getFats());
         food.setFiber(request.getFiber());
         food.setDietaryType(request.getDietaryType());
+
+        food.setImageUrl(request.getImageUrl());
+        food.setNutrientHighlights(
+                convertHighlightsToString(request.getNutrientHighlights())
+        );
+
         food.setActive(true);
 
         Food savedFood = foodRepository.save(food);
@@ -88,6 +96,11 @@ public class FoodServiceImpl implements FoodService {
         food.setFiber(request.getFiber());
         food.setDietaryType(request.getDietaryType());
 
+        food.setImageUrl(request.getImageUrl());
+        food.setNutrientHighlights(
+                convertHighlightsToString(request.getNutrientHighlights())
+        );
+
         Food updatedFood = foodRepository.save(food);
 
         return mapToResponse(updatedFood);
@@ -123,9 +136,60 @@ public class FoodServiceImpl implements FoodService {
         response.setFiber(food.getFiber());
         response.setDietaryType(food.getDietaryType());
         response.setActive(food.getActive());
+
+        response.setImageUrl(food.getImageUrl());
+        response.setNutrientHighlights(
+                convertHighlightsToList(food.getNutrientHighlights())
+        );
+
         response.setCreatedAt(food.getCreatedAt());
         response.setUpdatedAt(food.getUpdatedAt());
 
         return response;
+    }
+
+    private String convertHighlightsToString(List<String> highlights) {
+
+        if (highlights == null || highlights.isEmpty()) {
+            return null;
+        }
+
+        List<String> cleanedHighlights = highlights.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(highlight -> !highlight.isBlank())
+                .toList();
+
+        if (cleanedHighlights.isEmpty()) {
+            return null;
+        }
+
+        if (cleanedHighlights.stream().anyMatch(highlight -> highlight.contains(","))) {
+            throw new IllegalArgumentException(
+                    "Nutrient highlights cannot contain commas"
+            );
+        }
+
+        String result = String.join(",", cleanedHighlights);
+
+        if (result.length() > 300) {
+            throw new IllegalArgumentException(
+                    "Combined nutrient highlights cannot exceed 300 characters"
+            );
+        }
+
+        return result;
+    }
+
+    private List<String> convertHighlightsToList(String highlights) {
+
+        if (highlights == null || highlights.isBlank()) {
+            return List.of();
+        }
+
+        return Arrays.stream(highlights.split(","))
+                .map(String::trim)
+                .filter(highlight -> !highlight.isBlank())
+                .collect(Collectors.toList());
     }
 }

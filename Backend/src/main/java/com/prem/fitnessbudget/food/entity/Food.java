@@ -64,6 +64,12 @@ public class Food {
     @Column(nullable = false)
     private Boolean active = true;
 
+    @Column(length = 500)
+    private String imageUrl;
+
+    @Column(length = 300)
+    private String nutrientHighlights;
+
     @Column(nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

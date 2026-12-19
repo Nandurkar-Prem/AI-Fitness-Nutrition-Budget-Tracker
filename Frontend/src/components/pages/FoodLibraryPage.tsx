@@ -14,42 +14,56 @@ import {
   SlidersHorizontal,
   X,
 } from 'lucide-react';
-import { useFoods } from '../../hooks/useFoods';
+import { toast } from 'sonner';
+import { useAuth } from '../../hooks/useAuth';
+import {
+  useCreateFood,
+  useDeactivateFood,
+  useFoods,
+  useUpdateFood,
+} from '../../hooks/useFoods';
 import {
   CATEGORY_LABELS,
+  DIETARY_LABELS,
+  DIETARY_TYPES,
+  FOOD_CATEGORIES,
   UNIT_LABELS,
   type DietaryType,
   type FoodCategory,
+  type FoodRequest,
   type FoodResponse,
   type FoodSortOption,
 } from '../types/food.types';
 import { FoodCard } from '../foods/FoodCard';
 import { FoodDetailDrawer } from '../foods/FoodDetailDrawer';
 import { DietaryBadge } from '../foods/DietaryBadge';
+import { FoodFormModal } from '../foods/FoodFormModal';
 
 const DIETARY_OPTIONS: Array<{ value: DietaryType | 'ALL'; label: string }> = [
   { value: 'ALL', label: 'All Diets' },
-  { value: 'VEG', label: 'Veg' },
-  { value: 'VEGAN', label: 'Vegan' },
-  { value: 'EGGETARIAN', label: 'Eggetarian' },
-  { value: 'NON_VEG', label: 'Non-Veg' },
+  ...DIETARY_TYPES.map((type) => ({ value: type, label: DIETARY_LABELS[type] })),
 ];
 
-const CATEGORIES: Array<FoodCategory | 'ALL'> = [
-  'ALL',
-  'PROTEIN',
-  'DAIRY',
-  'LEGUMES',
-  'GRAINS',
-  'NUTS_SEEDS',
-  'FRUITS',
-  'VEGETABLES',
-  'SUPPLEMENTS',
-  'BEVERAGES',
-];
+const CATEGORIES: Array<FoodCategory | 'ALL'> = ['ALL', ...FOOD_CATEGORIES];
+
+const getErrorMessage = (error: unknown, fallback: string): string => {
+  if (error && typeof error === 'object' && 'message' in error) {
+    const msg = (error as { message?: unknown }).message;
+    if (typeof msg === 'string' && msg.trim()) return msg;
+  }
+  return fallback;
+};
+
+const hasAdminRole = (role?: string | null): boolean => {
+  if (!role) return false;
+  const normalized = role.toUpperCase();
+  return normalized === 'ADMIN' || normalized === 'ROLE_ADMIN';
+};
 
 export const FoodLibraryPage: React.FC = () => {
   const navigate = useNavigate();
+  const { user } = useAuth();
+  const isAdmin = hasAdminRole(user?.role);
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<FoodCategory | 'ALL'>('ALL');
@@ -57,6 +71,9 @@ export const FoodLibraryPage: React.FC = () => {
   const [sortBy, setSortBy] = useState<FoodSortOption>('protein_desc');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
   const [selectedFood, setSelectedFood] = useState<FoodResponse | null>(null);
+
+  const [isFormOpen, setIsFormOpen] = useState(false);
+  const [editingFood, setEditingFood] = useState<FoodResponse | null>(null);
 
   const { data: foods = [], isLoading, isError, refetch, isFetching } = useFoods({
     search,
@@ -66,16 +83,23 @@ export const FoodLibraryPage: React.FC = () => {
     onlyActive: true,
   });
 
+  const createFood = useCreateFood();
+  const updateFood = useUpdateFood();
+  const deactivateFood = useDeactivateFood();
+
   const stats = useMemo(() => {
-    const highProtein = foods.filter((f) => f.protein >= 15).length;
+    const highProtein = foods.filter((f) => (f.protein ?? 0) >= 15).length;
     const avgCalories =
       foods.length > 0
-        ? Math.round(foods.reduce((acc, f) => acc + f.calories, 0) / foods.length)
+        ? Math.round(
+            foods.reduce((acc, f) => acc + (f.calories ?? 0), 0) / foods.length
+          )
         : 0;
     return { total: foods.length, highProtein, avgCalories };
   }, [foods]);
 
-  const hasActiveFilters = search !== '' || category !== 'ALL' || dietaryType !== 'ALL';
+  const hasActiveFilters =
+    search !== '' || category !== 'ALL' || dietaryType !== 'ALL';
 
   const resetFilters = () => {
     setSearch('');
@@ -86,6 +110,70 @@ export const FoodLibraryPage: React.FC = () => {
   const handleQuickLog = (food: FoodResponse, quantity: number) => {
     setSelectedFood(null);
     navigate('/nutrition', { state: { prefillFood: food, quantity } });
+  };
+
+  const handleOpenCreate = () => {
+    if (!isAdmin) return;
+    setEditingFood(null);
+    setIsFormOpen(true);
+  };
+
+  const handleOpenEdit = (food: FoodResponse) => {
+    if (!isAdmin) return;
+    setEditingFood(food);
+    setIsFormOpen(true);
+  };
+
+  const handleFormSubmit = (payload: FoodRequest) => {
+    if (!isAdmin) return;
+
+    if (editingFood) {
+      updateFood.mutate(
+        { id: editingFood.id, payload },
+        {
+          onSuccess: (updated) => {
+            toast.success(`Updated "${updated.name}"`);
+            setIsFormOpen(false);
+            setEditingFood(null);
+            if (selectedFood?.id === updated.id) {
+              setSelectedFood(updated);
+            }
+          },
+          onError: (err) => {
+            toast.error(getErrorMessage(err, 'Failed to update food'));
+          },
+        }
+      );
+    } else {
+      createFood.mutate(payload, {
+        onSuccess: (created) => {
+          toast.success(`Added "${created.name}" to Food Library`);
+          setIsFormOpen(false);
+        },
+        onError: (err) => {
+          toast.error(getErrorMessage(err, 'Failed to create food'));
+        },
+      });
+    }
+  };
+
+  const handleDeactivate = (food: FoodResponse) => {
+    if (!isAdmin) return;
+
+    const confirmed = window.confirm(
+      `Remove "${food.name}" from your active Food Library?`
+    );
+    if (!confirmed) return;
+
+    deactivateFood.mutate(food.id, {
+      onSuccess: () => {
+        toast.success(`Removed "${food.name}"`);
+        setSelectedFood(null);
+      },
+      onError: (err) => {
+        toast.error(getErrorMessage(err, 'Failed to deactivate food'));
+      },
+    });
   };
 
   return (
@@ -101,14 +189,27 @@ export const FoodLibraryPage: React.FC = () => {
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() => navigate('/nutrition')}
-          className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500"
-        >
-          <Plus className="h-4 w-4" />
-          Open Nutrition Workbench
-        </button>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {isAdmin && (
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 shadow-sm transition-colors hover:bg-slate-50 dark:border-white/[0.08] dark:bg-[#111622] dark:text-white dark:hover:bg-white/[0.04]"
+            >
+              <Plus className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+              Add Food
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={() => navigate('/nutrition')}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-emerald-500"
+          >
+            <Plus className="h-4 w-4" />
+            Open Nutrition Workbench
+          </button>
+        </div>
       </div>
 
       {/* Bento KPI Strip */}
@@ -283,7 +384,7 @@ export const FoodLibraryPage: React.FC = () => {
             Could not load the food database
           </p>
           <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-            Check your Spring Boot API connection or enable VITE_USE_MOCK_API.
+            Make sure your Spring Boot server is running on port 8080 and try again.
           </p>
           <button
             type="button"
@@ -359,13 +460,15 @@ export const FoodLibraryPage: React.FC = () => {
                             {food.name}
                           </div>
                           <div className="text-xs text-slate-500 dark:text-slate-400">
-                            {CATEGORY_LABELS[food.category]}
+                            {CATEGORY_LABELS[food.category] ?? food.category}
                           </div>
                         </div>
                       </div>
                     </td>
                     <td className="px-4 py-3.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
-                      {food.nutritionBasisQuantity} {UNIT_LABELS[food.nutritionBasisUnit]}
+                      {food.nutritionBasisQuantity}{' '}
+                      {UNIT_LABELS[food.nutritionBasisUnit] ??
+                        food.nutritionBasisUnit}
                     </td>
                     <td className="px-4 py-3.5 text-right font-semibold tabular-nums text-slate-900 dark:text-white">
                       {Math.round(food.calories)} kcal
@@ -395,7 +498,24 @@ export const FoodLibraryPage: React.FC = () => {
         food={selectedFood}
         onClose={() => setSelectedFood(null)}
         onQuickLog={handleQuickLog}
+        onEdit={isAdmin ? handleOpenEdit : undefined}
+        onDeactivate={isAdmin ? handleDeactivate : undefined}
+        isDeactivating={deactivateFood.isPending}
       />
+
+      {/* Add / Edit Food Modal (ADMIN only) */}
+      {isAdmin && (
+        <FoodFormModal
+          isOpen={isFormOpen}
+          initialFood={editingFood}
+          isSubmitting={createFood.isPending || updateFood.isPending}
+          onClose={() => {
+            setIsFormOpen(false);
+            setEditingFood(null);
+          }}
+          onSubmit={handleFormSubmit}
+        />
+      )}
     </div>
   );
 };

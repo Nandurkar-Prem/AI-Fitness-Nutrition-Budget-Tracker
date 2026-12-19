@@ -13,6 +13,7 @@ import {
   ChevronsUpDown,
 } from "lucide-react";
 import { NavLink } from "react-router-dom";
+import { useAuth } from "../../../hooks/useAuth";
 
 interface DashboardSidebarProps {
   isOpen: boolean;
@@ -30,10 +31,23 @@ const navigationItems = [
   { name: "Goals", path: "/goals", icon: Target },
 ];
 
+const getInitials = (name?: string): string => {
+  if (!name?.trim()) return "NB";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
+
 const DashboardSidebar = ({
   isOpen,
   onClose,
 }: DashboardSidebarProps) => {
+  const { user } = useAuth();
+
+  const displayName = user?.name?.trim() || "User";
+  const initials = getInitials(user?.name);
+  const subtitle = user?.email ?? "Personal";
+
   return (
     <>
       {/* Mobile Overlay */}
@@ -160,15 +174,15 @@ const DashboardSidebar = ({
           {/* User Profile Card */}
           <div className="mt-3 flex items-center gap-3 rounded-xl border border-slate-200/70 bg-slate-50/80 p-2.5 transition-colors hover:border-slate-300/80 dark:border-white/[0.06] dark:bg-white/[0.03] dark:hover:border-white/[0.12]">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-xs font-bold text-white shadow-xs">
-              PN
+              {initials}
             </div>
 
             <div className="min-w-0 flex-1">
               <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">
-                Prem Nandurkar
+                {displayName}
               </p>
               <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                Pro Plan • 2,000 kcal
+                {subtitle}
               </p>
             </div>
 

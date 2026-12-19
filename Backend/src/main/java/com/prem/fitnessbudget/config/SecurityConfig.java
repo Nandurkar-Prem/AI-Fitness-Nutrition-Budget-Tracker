@@ -76,11 +76,16 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
 
                         .requestMatchers(
-                                "/api/v1/auth/register",
-                                "/api/v1/auth/login",
-                                "/api/v1/auth/refresh"
+                                "/api/auth/register",
+                                "/api/auth/login",
+                                "/api/auth/refresh",
+                                "/api/auth/logout"
                         ).permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/foods/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/foods/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/foods/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/foods/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/foods/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/foods/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
 

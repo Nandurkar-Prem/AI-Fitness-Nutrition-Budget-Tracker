@@ -1,113 +1,25 @@
-export type DietaryType = "VEG" | "NON_VEG" | "VEGAN" | "EGGETARIAN";
+import type {
+  DietaryType,
+  FoodCategory,
+  FoodResponse,
+  NutritionUnit,
+} from "./food.types";
+import type { MealNutritionResponse, MealType } from "./meal.types";
 
-export type FoodCategory =
-  | "GRAINS"
-  | "PROTEIN"
-  | "DAIRY"
-  | "VEGETABLES"
-  | "FRUITS"
-  | "NUTS_SEEDS"
-  | "SUPERFOODS"
-  | "BEVERAGES"
-  | "OTHER";
+export type {
+  DietaryType,
+  FoodCategory,
+  FoodResponse,
+  NutritionUnit,
+  MealNutritionResponse,
+  MealType,
+};
 
-export type NutritionUnit = "GRAM" | "ML" | "PIECE" | "SERVING" | "CUP" | "TBSP";
-
-export type MealType = "BREAKFAST" | "LUNCH" | "DINNER" | "SNACK";
-
-export type FitnessGoal = "FAT_LOSS" | "MUSCLE_GAIN" | "MAINTENANCE" | "RECOMPOSITION";
-
-export interface FoodResponse {
-  id: number;
-  name: string;
-  brand?: string;
-  category: FoodCategory;
-  dietaryType: DietaryType;
-  /** Nutrition values are standardized per baseServingSize (default 100g / 100ml) */
-  baseServingSize: number;
-  defaultUnit: NutritionUnit;
-  calories: number;
-  protein: number;
-  carbohydrates: number;
-  fats: number;
-  fiber: number;
-}
-
-export interface FoodRequest {
-  name: string;
-  brand?: string;
-  category: FoodCategory;
-  dietaryType: DietaryType;
-  baseServingSize: number;
-  defaultUnit: NutritionUnit;
-  calories: number;
-  protein: number;
-  carbohydrates: number;
-  fats: number;
-  fiber: number;
-}
-
-// --------------------------------------------------
-// Meal Module DTOs (Meal / MealItem / MealNutrition)
-// --------------------------------------------------
-
-export interface MealNutritionResponse {
-  totalCalories: number;
-  totalProtein: number;
-  totalCarbohydrates: number;
-  totalFats: number;
-  totalFiber: number;
-}
-
-export interface MealItemResponse {
-  id: number;
-  mealId: number;
-  foodId: number;
-  foodName: string;
-  category: FoodCategory;
-  dietaryType: DietaryType;
-  quantity: number;
-  unit: NutritionUnit;
-  calories: number;
-  protein: number;
-  carbohydrates: number;
-  fats: number;
-  fiber: number;
-}
-
-export interface MealResponse {
-  id: number;
-  date: string; // YYYY-MM-DD
-  mealType: MealType;
-  name: string;
-  loggedTime: string; // e.g., "08:15 AM"
-  items: MealItemResponse[];
-  nutrition: MealNutritionResponse;
-}
-
-export interface MealRequest {
-  date: string;
-  mealType: MealType;
-  name?: string;
-  loggedTime?: string;
-}
-
-export interface MealItemRequest {
-  foodId: number;
-  quantity: number;
-  unit: NutritionUnit;
-}
-
-export interface UpdateMealItemRequest {
-  mealId: number;
-  itemId: number;
-  quantity: number;
-  unit: NutritionUnit;
-}
-
-// --------------------------------------------------
-// Workbench Aggregates & Profile Context
-// --------------------------------------------------
+export type FitnessGoal =
+  | "FAT_LOSS"
+  | "MUSCLE_GAIN"
+  | "MAINTENANCE"
+  | "RECOMPOSITION";
 
 export interface MacroTargets {
   calories: number;
@@ -123,11 +35,49 @@ export interface UserNutritionProfile {
   targets: MacroTargets;
 }
 
-export interface DailyNutritionWorkbenchData {
+export interface MealItemRequest {
+  foodId: number;
+  quantity: number;
+  unit: NutritionUnit;
+}
+
+export interface UpdateMealItemRequest {
+  mealId: number;
+  itemId: number;
+  quantity: number;
+  unit: NutritionUnit;
+}
+
+export interface MealItemResponse {
+  id: number;
+  mealId: number;
+  foodId: number;
+  foodName: string;
+  quantity: number;
+  unit: NutritionUnit;
+  calories: number;
+  protein: number;
+  carbohydrates: number;
+  fats: number;
+  fiber: number;
+  dietaryType?: DietaryType;
+  category?: FoodCategory;
+}
+
+export interface MealResponse {
+  id: number;
+  mealType: MealType;
+  name: string;
+  loggedTime: string;
+  items: MealItemResponse[];
+  nutrition: MealNutritionResponse;
+}
+
+export interface DailyNutritionData {
   date: string;
   profile: UserNutritionProfile;
-  totals: MealNutritionResponse;
   meals: MealResponse[];
+  totals: MealNutritionResponse;
 }
 
 export interface MacroImpactPreview {

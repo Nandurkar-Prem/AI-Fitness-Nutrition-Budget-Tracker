@@ -1,18 +1,23 @@
 import { useMemo, useState } from "react";
 import { Loader2, Plus, Search, Sparkles } from "lucide-react";
 
-import { useFoodCatalog } from "../../hooks/useNutrition";
-import { calculateItemNutrition } from "../data/nutrition.mock";
+import { useFoods } from "../../hooks/useFoods";
+import { calculateScaledNutrition } from "../../services/nutrition.service";
+import {
+  DIETARY_LABELS,
+  DIETARY_TYPES,
+  NUTRITION_UNITS,
+  UNIT_LABELS,
+  type DietaryType,
+  type FoodResponse,
+  type NutritionUnit,
+} from "../types/food.types";
 import type {
-  DietaryType,
-  FoodCategory,
-  FoodResponse,
   MacroImpactPreview,
   MacroTargets,
   MealItemRequest,
   MealNutritionResponse,
   MealType,
-  NutritionUnit,
 } from "../types/nutrition.types";
 
 interface QuickFoodComposerProps {
@@ -22,23 +27,9 @@ interface QuickFoodComposerProps {
   targets: MacroTargets;
   onAddMealItem: (mealType: MealType, payload: MealItemRequest) => void;
   isSubmitting?: boolean;
+  prefillFood?: FoodResponse | null;
+  prefillQuantity?: number | null;
 }
-
-type QuickChipKey = "ALL" | "VEG" | "VEGAN" | "PROTEIN" | "DAIRY" | "GRAINS";
-
-const QUICK_CHIPS: {
-  key: QuickChipKey;
-  label: string;
-  dietaryType?: DietaryType;
-  category?: FoodCategory;
-}[] = [
-  { key: "ALL", label: "All" },
-  { key: "VEG", label: "Veg", dietaryType: "VEG" },
-  { key: "VEGAN", label: "Vegan", dietaryType: "VEGAN" },
-  { key: "PROTEIN", label: "Protein", category: "PROTEIN" },
-  { key: "DAIRY", label: "Dairy", category: "DAIRY" },
-  { key: "GRAINS", label: "Grains", category: "GRAINS" },
-];
 
 const MEAL_OPTIONS: { value: MealType; label: string }[] = [
   { value: "BREAKFAST", label: "Breakfast" },
@@ -47,20 +38,17 @@ const MEAL_OPTIONS: { value: MealType; label: string }[] = [
   { value: "SNACK", label: "Snacks" },
 ];
 
-const UNIT_OPTIONS: { value: NutritionUnit; label: string }[] = [
-  { value: "GRAM", label: "GRAM (g)" },
-  { value: "ML", label: "ML (ml)" },
-  { value: "PIECE", label: "PIECE (pc)" },
-  { value: "SERVING", label: "SERVING" },
-  { value: "CUP", label: "CUP" },
-  { value: "TBSP", label: "TBSP" },
-];
-
-const DIET_BADGE: Record<DietaryType, { label: string; dot: string }> = {
-  VEG: { label: "Veg", dot: "bg-emerald-500" },
-  VEGAN: { label: "Vegan", dot: "bg-green-400" },
-  EGGETARIAN: { label: "Egg", dot: "bg-amber-400" },
-  NON_VEG: { label: "Non-Veg", dot: "bg-rose-500" },
+const getDietDot = (type?: DietaryType): string => {
+  switch (type) {
+    case "VEGETARIAN":
+      return "bg-emerald-500";
+    case "VEGAN":
+      return "bg-green-400";
+    case "NON_VEGETARIAN":
+      return "bg-rose-500";
+    default:
+      return "bg-slate-400";
+  }
 };
 
 const round1 = (val: number) => Math.round(val * 10) / 10;
@@ -72,34 +60,45 @@ export default function QuickFoodComposer({
   targets,
   onAddMealItem,
   isSubmitting = false,
+  prefillFood = null,
+  prefillQuantity = null,
 }: QuickFoodComposerProps) {
-  const [search, setSearch] = useState("");
-  const [activeChip, setActiveChip] = useState<QuickChipKey>("ALL");
-  const [selectedFoodId, setSelectedFoodId] = useState<number | null>(104); // Defaults to Low-Fat Paneer
-  const [quantityInput, setQuantityInput] = useState<string>("150");
-  const [unit, setUnit] = useState<NutritionUnit>("GRAM");
+  const [search, setSearch] = useState(prefillFood?.name ?? "");
+  const [dietaryFilter, setDietaryFilter] = useState<DietaryType | "ALL">("ALL");
+  const [selectedFoodId, setSelectedFoodId] = useState<number | null>(
+    prefillFood?.id ?? null
+  );
+  const [quantityInput, setQuantityInput] = useState<string>(
+    prefillQuantity && prefillQuantity > 0
+      ? String(prefillQuantity)
+      : prefillFood
+      ? String(prefillFood.nutritionBasisQuantity)
+      : "100"
+  );
+  const [unit, setUnit] = useState<NutritionUnit>(
+    prefillFood?.nutritionBasisUnit ?? "GRAM"
+  );
 
-  const activeFilterMeta = QUICK_CHIPS.find((c) => c.key === activeChip);
-
-  const { data: foods = [], isLoading } = useFoodCatalog({
+  const { data: foods = [], isLoading } = useFoods({
     search,
-    dietaryType: activeFilterMeta?.dietaryType ?? "ALL",
-    category: activeFilterMeta?.category ?? "ALL",
+    dietaryType: dietaryFilter,
+    category: "ALL",
+    sortBy: "protein_desc",
+    onlyActive: true,
   });
 
   const selectedFood: FoodResponse | null = useMemo(() => {
-    if (foods.length === 0) return null;
+    if (foods.length === 0) return prefillFood;
     return foods.find((f) => f.id === selectedFoodId) ?? foods[0];
-  }, [foods, selectedFoodId]);
+  }, [foods, selectedFoodId, prefillFood]);
 
   const parsedQty = Number(quantityInput);
-  const isValidQty = Number.isFinite(parsedQty) && parsedQty > 0;
+  const isValidQty = Number.isFinite(parsedQty) && parsedQty >= 0.001;
 
-  // Live Macro Impact Simulator
   const impactPreview: MacroImpactPreview | null = useMemo(() => {
     if (!selectedFood || !isValidQty) return null;
 
-    const added = calculateItemNutrition(selectedFood, parsedQty, unit);
+    const added = calculateScaledNutrition(selectedFood, parsedQty);
     const projectedCalories = Math.round(
       currentTotals.totalCalories + added.calories
     );
@@ -119,7 +118,7 @@ export default function QuickFoodComposer({
       projectedProtein,
       projectedProteinPct,
     };
-  }, [selectedFood, isValidQty, parsedQty, unit, currentTotals, targets]);
+  }, [selectedFood, isValidQty, parsedQty, currentTotals, targets]);
 
   const activeMealLabel =
     MEAL_OPTIONS.find((m) => m.value === targetMealType)?.label ?? "Meal";
@@ -163,29 +162,29 @@ export default function QuickFoodComposer({
           />
         </div>
 
-        {/* Dietary & Category Filter Chips */}
+        {/* Dietary Filter Chips */}
         <div className="flex flex-wrap gap-1.5">
-          {QUICK_CHIPS.map((chip) => {
-            const isActive = activeChip === chip.key;
+          {(["ALL", ...DIETARY_TYPES] as const).map((type) => {
+            const isActive = dietaryFilter === type;
             return (
               <button
-                key={chip.key}
+                key={type}
                 type="button"
-                onClick={() => setActiveChip(chip.key)}
+                onClick={() => setDietaryFilter(type)}
                 className={`rounded-full px-2.5 py-1 text-[11px] font-medium transition ${
                   isActive
                     ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-500/40 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/40"
                     : "bg-slate-100 text-slate-600 hover:bg-slate-200/70 dark:bg-white/[0.05] dark:text-slate-400 dark:hover:bg-white/[0.09] dark:hover:text-slate-200"
                 }`}
               >
-                {chip.label}
+                {type === "ALL" ? "All" : DIETARY_LABELS[type]}
               </button>
             );
           })}
         </div>
 
         {/* Compact Food Picker List */}
-        <div className="max-h-40 space-y-1.5 overflow-y-auto pr-0.5">
+        <div className="max-h-44 space-y-1.5 overflow-y-auto pr-0.5">
           {isLoading ? (
             <div className="flex items-center justify-center gap-2 py-6 text-xs text-slate-400">
               <Loader2 size={14} className="animate-spin" />
@@ -196,9 +195,8 @@ export default function QuickFoodComposer({
               No matching foods found. Try another filter.
             </div>
           ) : (
-            foods.slice(0, 6).map((food) => {
+            foods.slice(0, 8).map((food) => {
               const isSelected = selectedFood?.id === food.id;
-              const diet = DIET_BADGE[food.dietaryType];
 
               return (
                 <button
@@ -206,7 +204,8 @@ export default function QuickFoodComposer({
                   type="button"
                   onClick={() => {
                     setSelectedFoodId(food.id);
-                    setUnit(food.defaultUnit);
+                    setUnit(food.nutritionBasisUnit);
+                    setQuantityInput(String(food.nutritionBasisQuantity));
                   }}
                   className={`flex w-full items-center justify-between rounded-xl border px-3 py-2 text-left transition ${
                     isSelected
@@ -218,7 +217,9 @@ export default function QuickFoodComposer({
                     <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
                       {food.name}{" "}
                       <span className="font-normal text-slate-500 tabular-nums dark:text-slate-400">
-                        • {food.calories} kcal / {food.baseServingSize}g
+                        • {Math.round(food.calories)} kcal /{" "}
+                        {food.nutritionBasisQuantity}{" "}
+                        {UNIT_LABELS[food.nutritionBasisUnit]}
                       </span>
                     </p>
                     <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
@@ -227,8 +228,10 @@ export default function QuickFoodComposer({
                   </div>
 
                   <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 ring-1 ring-slate-200/80 dark:bg-white/[0.06] dark:text-slate-200 dark:ring-white/[0.08]">
-                    <span className={`h-1.5 w-1.5 rounded-full ${diet.dot}`} />
-                    {diet.label}
+                    <span
+                      className={`h-1.5 w-1.5 rounded-full ${getDietDot(food.dietaryType)}`}
+                    />
+                    {DIETARY_LABELS[food.dietaryType]}
                   </span>
                 </button>
               );
@@ -271,7 +274,7 @@ export default function QuickFoodComposer({
             <input
               id="composer-qty"
               type="number"
-              min={1}
+              min={0.001}
               step="any"
               value={quantityInput}
               onChange={(e) => setQuantityInput(e.target.value)}
@@ -290,11 +293,11 @@ export default function QuickFoodComposer({
               id="composer-unit"
               value={unit}
               onChange={(e) => setUnit(e.target.value as NutritionUnit)}
-              className="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-2 py-2 text-xs font-medium text-slate-800 focus:border-emerald-500 focus:outline-none dark:border-white/[0.09] dark:bg-[#0D111A] dark:text-slate-100"
+              className="w-full rounded-xl border border-slate-200 bg-slate-50/80 px-2.5 py-2 text-xs font-medium text-slate-800 focus:border-emerald-500 focus:outline-none dark:border-white/[0.09] dark:bg-[#0D111A] dark:text-slate-100"
             >
-              {UNIT_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
+              {NUTRITION_UNITS.map((u) => (
+                <option key={u} value={u}>
+                  {u} ({UNIT_LABELS[u]})
                 </option>
               ))}
             </select>

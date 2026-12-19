@@ -1,6 +1,6 @@
 import type React from 'react';
 import { useEffect, useState } from 'react';
-import { Plus, RotateCcw, Sparkles, X } from 'lucide-react';
+import { Pencil, Plus, RotateCcw, Sparkles, Trash2, X } from 'lucide-react';
 import {
   CATEGORY_LABELS,
   UNIT_LABELS,
@@ -12,12 +12,18 @@ interface FoodDetailDrawerProps {
   food: FoodResponse | null;
   onClose: () => void;
   onQuickLog?: (food: FoodResponse, quantity: number) => void;
+  onEdit?: (food: FoodResponse) => void;
+  onDeactivate?: (food: FoodResponse) => void;
+  isDeactivating?: boolean;
 }
 
 export const FoodDetailDrawer: React.FC<FoodDetailDrawerProps> = ({
   food,
   onClose,
   onQuickLog,
+  onEdit,
+  onDeactivate,
+  isDeactivating = false,
 }) => {
   if (!food) return null;
 
@@ -27,6 +33,9 @@ export const FoodDetailDrawer: React.FC<FoodDetailDrawerProps> = ({
       food={food}
       onClose={onClose}
       onQuickLog={onQuickLog}
+      onEdit={onEdit}
+      onDeactivate={onDeactivate}
+      isDeactivating={isDeactivating}
     />
   );
 };
@@ -35,12 +44,18 @@ interface FoodDetailDrawerContentProps {
   food: FoodResponse;
   onClose: () => void;
   onQuickLog?: (food: FoodResponse, quantity: number) => void;
+  onEdit?: (food: FoodResponse) => void;
+  onDeactivate?: (food: FoodResponse) => void;
+  isDeactivating?: boolean;
 }
 
 const FoodDetailDrawerContent: React.FC<FoodDetailDrawerContentProps> = ({
   food,
   onClose,
   onQuickLog,
+  onEdit,
+  onDeactivate,
+  isDeactivating = false,
 }) => {
   const [quantity, setQuantity] = useState<number>(food.nutritionBasisQuantity);
 
@@ -52,16 +67,18 @@ const FoodDetailDrawerContent: React.FC<FoodDetailDrawerContentProps> = ({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onClose]);
 
-  const multiplier = quantity > 0 ? quantity / food.nutritionBasisQuantity : 0;
+  const basisQty = food.nutritionBasisQuantity || 1;
+  const multiplier = quantity > 0 ? quantity / basisQty : 0;
   const scaled = {
-    calories: food.calories * multiplier,
-    protein: food.protein * multiplier,
-    carbs: food.carbohydrates * multiplier,
-    fats: food.fats * multiplier,
-    fiber: food.fiber * multiplier,
+    calories: (food.calories ?? 0) * multiplier,
+    protein: (food.protein ?? 0) * multiplier,
+    carbs: (food.carbohydrates ?? 0) * multiplier,
+    fats: (food.fats ?? 0) * multiplier,
+    fiber: (food.fiber ?? 0) * multiplier,
   };
 
-  const unitLabel = UNIT_LABELS[food.nutritionBasisUnit];
+  const highlights = food.nutrientHighlights ?? [];
+  const unitLabel = UNIT_LABELS[food.nutritionBasisUnit] ?? food.nutritionBasisUnit;
   const presets =
     food.nutritionBasisUnit === 'PIECE' ? [1, 2, 3, 4] : [50, 100, 150, 200];
 
@@ -77,11 +94,11 @@ const FoodDetailDrawerContent: React.FC<FoodDetailDrawerContentProps> = ({
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="flex items-start justify-between border-b border-slate-200 p-6 dark:border-white/[0.08]">
-          <div>
+        <div className="flex items-start justify-between gap-3 border-b border-slate-200 p-6 dark:border-white/[0.08]">
+          <div className="min-w-0">
             <div className="mb-2 flex items-center gap-2.5">
               <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium uppercase tracking-wider text-slate-600 dark:bg-[#0D111A] dark:text-slate-400">
-                {CATEGORY_LABELS[food.category]}
+                {CATEGORY_LABELS[food.category] ?? food.category}
               </span>
               <DietaryBadge type={food.dietaryType} />
             </div>
@@ -89,14 +106,40 @@ const FoodDetailDrawerContent: React.FC<FoodDetailDrawerContentProps> = ({
               {food.name}
             </h2>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close drawer"
-            className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-slate-200"
-          >
-            <X className="h-5 w-5" />
-          </button>
+
+          <div className="flex shrink-0 items-center gap-1">
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => onEdit(food)}
+                aria-label="Edit food"
+                title="Edit food"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-slate-200"
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
+            )}
+            {onDeactivate && (
+              <button
+                type="button"
+                onClick={() => onDeactivate(food)}
+                disabled={isDeactivating}
+                aria-label="Deactivate food"
+                title="Deactivate food"
+                className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-50 hover:text-rose-600 disabled:opacity-50 dark:hover:bg-rose-500/10 dark:hover:text-rose-400"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close drawer"
+              className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-slate-200"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         {/* Body */}
@@ -205,16 +248,16 @@ const FoodDetailDrawerContent: React.FC<FoodDetailDrawerContentProps> = ({
           </div>
 
           {/* Nutrient Highlights */}
-          {food.nutrientHighlights.length > 0 && (
+          {highlights.length > 0 && (
             <div>
               <div className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 <Sparkles className="h-3.5 w-3.5 text-emerald-500" />
                 Micronutrient & Trait Highlights
               </div>
               <div className="flex flex-wrap gap-2">
-                {food.nutrientHighlights.map((highlight) => (
+                {highlights.map((highlight, idx) => (
                   <span
-                    key={highlight}
+                    key={`${highlight}-${idx}`}
                     className="rounded-lg border border-emerald-500/20 bg-emerald-50 px-2.5 py-1 text-xs font-medium text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300"
                   >
                     {highlight}

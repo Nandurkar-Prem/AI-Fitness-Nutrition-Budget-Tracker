@@ -1,23 +1,38 @@
+import { useEffect, useRef, useState } from "react";
 import {
   Bell,
   CalendarDays,
   ChevronDown,
+  Loader2,
+  LogOut,
   Menu,
   Moon,
   Sun,
 } from "lucide-react";
+import { toast } from "sonner";
 import { useTheme } from "../../../context/theme-context";
+import { useAuth } from "../../../hooks/useAuth";
 
 interface DashboardHeaderProps {
   onMenuClick: () => void;
 }
 
-const DashboardHeader = ({
-  onMenuClick,
-}: DashboardHeaderProps) => {
-  const { theme, toggleTheme } = useTheme();
-  const currentHour = new Date().getHours();
+const getInitials = (name?: string): string => {
+  if (!name?.trim()) return "NB";
+  const parts = name.trim().split(/\s+/);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+};
 
+const DashboardHeader = ({ onMenuClick }: DashboardHeaderProps) => {
+  const { theme, toggleTheme } = useTheme();
+  const { user, logout } = useAuth();
+
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const currentHour = new Date().getHours();
   const greeting =
     currentHour < 12
       ? "Good morning"
@@ -31,6 +46,44 @@ const DashboardHeader = ({
     month: "short",
     year: "numeric",
   });
+
+  const displayName = user?.name?.trim() || "User";
+  const initials = getInitials(user?.name);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setIsMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setIsMenuOpen(false);
+      }
+    };
+
+    if (isMenuOpen) {
+      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener("keydown", handleKeyDown);
+    }
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMenuOpen]);
+
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+      toast.success("Logged out successfully");
+    } finally {
+      setIsLoggingOut(false);
+      setIsMenuOpen(false);
+    }
+  };
 
   return (
     <header className="sticky top-0 z-30 flex min-h-18 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/85 px-4 py-3 backdrop-blur-xl transition-colors duration-200 sm:px-6 lg:px-7 dark:border-white/[0.06] dark:bg-[#090C13]/80">
@@ -46,7 +99,7 @@ const DashboardHeader = ({
 
         <div className="min-w-0">
           <h2 className="truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg dark:text-white">
-            {greeting}, Prem!
+            {greeting}!
           </h2>
 
           <p className="hidden text-xs text-slate-500 sm:block dark:text-slate-400">
@@ -91,29 +144,62 @@ const DashboardHeader = ({
 
         <div className="mx-0.5 hidden h-5 w-[1px] bg-slate-200/80 sm:block dark:bg-white/[0.08]" />
 
-        {/* User Profile Trigger */}
-        <button
-          type="button"
-          className="flex items-center gap-2 rounded-xl py-1 pl-1 pr-2 transition-colors hover:bg-slate-100/80 dark:hover:bg-white/[0.05]"
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-xs font-bold text-white shadow-xs">
-            PN
-          </div>
+        {/* Compact Account Menu Trigger */}
+        <div className="relative" ref={menuRef}>
+          <button
+            type="button"
+            onClick={() => setIsMenuOpen((prev) => !prev)}
+            aria-expanded={isMenuOpen}
+            aria-haspopup="menu"
+            aria-label={`Account menu for ${displayName}`}
+            title={displayName}
+            className="flex items-center gap-1.5 rounded-xl py-1 pl-1 pr-2 transition-colors hover:bg-slate-100/80 dark:hover:bg-white/[0.05]"
+          >
+            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-emerald-600 to-teal-700 text-xs font-bold text-white shadow-xs">
+              {initials}
+            </div>
 
-          <div className="hidden text-left lg:block">
-            <p className="text-xs font-semibold text-slate-900 dark:text-slate-100 leading-none">
-              Prem
-            </p>
-            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-              Personal
-            </p>
-          </div>
+            <ChevronDown
+              size={14}
+              className={`text-slate-400 transition-transform duration-150 dark:text-slate-500 ${
+                isMenuOpen ? "rotate-180" : ""
+              }`}
+            />
+          </button>
 
-          <ChevronDown
-            size={14}
-            className="hidden text-slate-400 lg:block dark:text-slate-500"
-          />
-        </button>
+          {isMenuOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 mt-2 w-56 origin-top-right rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-lg shadow-slate-900/5 dark:border-white/[0.08] dark:bg-[#0F1420] dark:shadow-black/40"
+            >
+              <div className="border-b border-slate-100 px-3 py-2 dark:border-white/[0.06]">
+                <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                  {displayName}
+                </p>
+                {user?.email && (
+                  <p className="mt-0.5 truncate text-[11px] text-slate-500 dark:text-slate-400">
+                    {user.email}
+                  </p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                className="mt-1 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:opacity-50 dark:text-rose-400 dark:hover:bg-rose-500/10"
+              >
+                {isLoggingOut ? (
+                  <Loader2 size={15} className="animate-spin" />
+                ) : (
+                  <LogOut size={15} />
+                )}
+                <span>{isLoggingOut ? "Logging out..." : "Log out"}</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );

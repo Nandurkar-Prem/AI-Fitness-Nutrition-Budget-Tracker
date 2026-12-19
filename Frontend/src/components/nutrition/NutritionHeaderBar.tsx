@@ -1,8 +1,8 @@
 import { CalendarDays, ChevronLeft, ChevronRight, Target } from "lucide-react";
 
 import { toLocalDateKey } from "../../services/nutrition.service";
+import { DIETARY_LABELS } from "../types/food.types";
 import type {
-  DietaryType,
   FitnessGoal,
   UserNutritionProfile,
 } from "../types/nutrition.types";
@@ -18,13 +18,6 @@ const GOAL_LABELS: Record<FitnessGoal, string> = {
   MUSCLE_GAIN: "Muscle Gain",
   MAINTENANCE: "Maintenance",
   RECOMPOSITION: "Recomp",
-};
-
-const DIET_LABELS: Record<DietaryType, string> = {
-  VEG: "Veg",
-  NON_VEG: "Non-Veg",
-  VEGAN: "Vegan",
-  EGGETARIAN: "Eggetarian",
 };
 
 const parseDateKey = (dateKey: string): Date => {
@@ -107,8 +100,9 @@ export default function NutritionHeaderBar({
           <Target size={14} className="shrink-0" />
           <span className="tabular-nums">
             {GOAL_LABELS[profile.fitnessGoal]} •{" "}
-            {DIET_LABELS[profile.dietaryPreference]} •{" "}
-            {profile.targets.calories.toLocaleString("en-IN")} kcal
+            {DIETARY_LABELS[profile.dietaryPreference] ??
+              profile.dietaryPreference}{" "}
+            • {profile.targets.calories.toLocaleString("en-IN")} kcal
           </span>
         </div>
       </div>
