@@ -1,483 +1,314 @@
-import { useCallback, useMemo } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+
 import {
-  buildExercisesFromPreset,
-  EXERCISE_CATALOG_MOCK,
-} from "../components/data/workout.mock";
+  exerciseApi,
+  workoutApi,
+  workoutExerciseApi,
+  workoutSetApi,
+} from "../services/workoutApi";
 import type {
-  ExerciseCatalogItem,
-  MuscleGroup,
-  SplitPreset,
-  WorkoutMetrics,
-  WorkoutSchedule,
-  WorkoutScheduleDay,
-  WorkoutSession,
+  AddWorkoutExerciseRequest,
+  ExerciseCategory,
+  UpdateWorkoutExerciseRequest,
+  UpsertExerciseRequest,
+  UpsertWorkoutRequest,
+  UpsertWorkoutSetRequest,
 } from "../components/types/workout.types";
-import { workoutService } from "../services/workout.service";
+
+const getErrorMessage = (error: unknown, fallback: string): string => {
+  if (error && typeof error === "object" && "message" in error) {
+    const msg = (error as { message?: unknown }).message;
+    if (typeof msg === "string" && msg.trim()) return msg;
+  }
+  return fallback;
+};
+
+// ---------------- QUERY KEYS ----------------
+
+export const exerciseKeys = {
+  all: ["exercises"] as const,
+  list: (onlyActive: boolean, category?: ExerciseCategory | "ALL") =>
+    [...exerciseKeys.all, { onlyActive, category: category ?? "ALL" }] as const,
+  detail: (id: number) => [...exerciseKeys.all, "detail", id] as const,
+};
 
 export const workoutKeys = {
   all: ["workouts"] as const,
-  session: (date: string) => [...workoutKeys.all, "session", date] as const,
-  consistency: (date: string) =>
-    [...workoutKeys.all, "consistency", date] as const,
-  exercises: (search: string, muscleGroup: MuscleGroup | "ALL") =>
-    [...workoutKeys.all, "exercises", { search, muscleGroup }] as const,
-  schedule: () => [...workoutKeys.all, "schedule"] as const,
+  list: () => [...workoutKeys.all, "list"] as const,
+  detail: (id: number) => [...workoutKeys.all, "detail", id] as const,
+  byDate: (date: string) => [...workoutKeys.all, "date", date] as const,
+  byDateRange: (startDate: string, endDate: string) =>
+    [...workoutKeys.all, "range", startDate, endDate] as const,
 };
 
-function createId(prefix: string): string {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return `${prefix}-${crypto.randomUUID().slice(0, 8)}`;
-  }
-  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-}
+// ---------------- EXERCISE HOOKS ----------------
 
-function estimateDurationFromExercises(session: WorkoutSession): number {
-  const totalSets = session.exercises.reduce(
-    (sum, ex) => sum + ex.sets.length,
-    0
-  );
-  if (totalSets === 0) return 0;
-  return Math.max(10, Math.round(totalSets * 3.2));
-}
+export function useExercises(options?: {
+  onlyActive?: boolean;
+  category?: ExerciseCategory | "ALL";
+}) {
+  const onlyActive = options?.onlyActive ?? true;
+  const category = options?.category ?? "ALL";
 
-export function calculateWorkoutMetrics(
-  session: WorkoutSession | undefined
-): WorkoutMetrics {
-  if (!session || session.isRestDay) {
-    return {
-      completedSets: 0,
-      totalSets: 0,
-      totalVolumeKg: 0,
-      allSetsCompleted: false,
-    };
-  }
-
-  let completedSets = 0;
-  let totalSets = 0;
-  let totalVolumeKg = 0;
-
-  for (const exercise of session.exercises) {
-    for (const set of exercise.sets) {
-      totalSets += 1;
-      if (set.completed) {
-        completedSets += 1;
-        totalVolumeKg += Math.max(0, set.weightKg) * Math.max(0, set.reps);
+  return useQuery({
+    queryKey: exerciseKeys.list(onlyActive, category),
+    queryFn: () => {
+      if (category !== "ALL") {
+        return onlyActive
+          ? exerciseApi.getActiveByCategory(category)
+          : exerciseApi.getByCategory(category);
       }
-    }
-  }
-
-  return {
-    completedSets,
-    totalSets,
-    totalVolumeKg: Math.round(totalVolumeKg),
-    allSetsCompleted: totalSets > 0 && completedSets === totalSets,
-  };
+      return onlyActive ? exerciseApi.getActive() : exerciseApi.getAll();
+    },
+    staleTime: 5 * 60 * 1000,
+  });
 }
 
-interface UseWorkoutsOptions {
-  date: string;
-  search?: string;
-  muscleGroup?: MuscleGroup | "ALL";
-}
-
-export function useWorkouts({
-  date,
-  search = "",
-  muscleGroup = "ALL",
-}: UseWorkoutsOptions) {
+export function useCreateExercise() {
   const queryClient = useQueryClient();
-  const normalizedSearch = search.trim();
-
-  const sessionQuery = useQuery({
-    queryKey: workoutKeys.session(date),
-    queryFn: () => workoutService.getSessionByDate(date),
-    staleTime: 30_000,
+  return useMutation({
+    mutationFn: (payload: UpsertExerciseRequest) => exerciseApi.create(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: exerciseKeys.all });
+      toast.success("Exercise added to library");
+    },
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to create exercise")),
   });
+}
 
-  const consistencyQuery = useQuery({
-    queryKey: workoutKeys.consistency(date),
-    queryFn: () => workoutService.getWeeklyConsistency(date),
-    staleTime: 30_000,
+export function useUpdateExercise() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      exerciseId,
+      payload,
+    }: {
+      exerciseId: number;
+      payload: UpsertExerciseRequest;
+    }) => exerciseApi.update(exerciseId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: exerciseKeys.all });
+      toast.success("Exercise updated");
+    },
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to update exercise")),
   });
+}
 
-  const scheduleQuery = useQuery({
-    queryKey: workoutKeys.schedule(),
-    queryFn: () => workoutService.getSchedule(),
-    staleTime: 60_000,
+export function useDeactivateExercise() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (exerciseId: number) => exerciseApi.deactivate(exerciseId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: exerciseKeys.all });
+      toast.success("Exercise deactivated");
+    },
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to deactivate exercise")),
   });
+}
 
-  const exercisesQuery = useQuery({
-    queryKey: workoutKeys.exercises(normalizedSearch, muscleGroup),
-    queryFn: () =>
-      workoutService.searchExercises({
-        search: normalizedSearch,
-        muscleGroup,
-      }),
-    staleTime: 5 * 60_000,
-    placeholderData: EXERCISE_CATALOG_MOCK,
+// ---------------- WORKOUT HOOKS ----------------
+
+export function useWorkouts() {
+  return useQuery({
+    queryKey: workoutKeys.list(),
+    queryFn: workoutApi.getAll,
   });
+}
 
-  const invalidateWorkoutQueries = useCallback(
-    async (targetDate: string) => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: workoutKeys.session(targetDate),
-        }),
-        queryClient.invalidateQueries({
-          queryKey: workoutKeys.consistency(targetDate),
-        }),
-      ]);
-    },
-    [queryClient]
-  );
-
-  const saveSessionMutation = useMutation({
-    mutationFn: (nextSession: WorkoutSession) =>
-      workoutService.saveSession(nextSession),
-    onMutate: async (nextSession) => {
-      await queryClient.cancelQueries({
-        queryKey: workoutKeys.session(nextSession.date),
-      });
-      const previousSession = queryClient.getQueryData<WorkoutSession>(
-        workoutKeys.session(nextSession.date)
-      );
-      queryClient.setQueryData(workoutKeys.session(nextSession.date), nextSession);
-      return { previousSession };
-    },
-    onError: (_err, nextSession, context) => {
-      if (context?.previousSession) {
-        queryClient.setQueryData(
-          workoutKeys.session(nextSession.date),
-          context.previousSession
-        );
-      }
-    },
-    onSettled: async (_data, _err, nextSession) => {
-      await invalidateWorkoutQueries(nextSession.date);
-    },
+export function useWorkoutsByDate(date: string) {
+  return useQuery({
+    queryKey: workoutKeys.byDate(date),
+    queryFn: () => workoutApi.getByDate(date),
+    enabled: Boolean(date),
   });
+}
 
-  const finishMutation = useMutation({
-    mutationFn: (params: { targetDate: string; completed?: boolean }) =>
-      workoutService.toggleFinishSession(params.targetDate, params.completed),
-    onMutate: async ({ targetDate, completed }) => {
-      await queryClient.cancelQueries({
-        queryKey: workoutKeys.session(targetDate),
-      });
-      const previousSession = queryClient.getQueryData<WorkoutSession>(
-        workoutKeys.session(targetDate)
-      );
-      if (previousSession) {
-        const nextCompleted =
-          typeof completed === "boolean"
-            ? completed
-            : !previousSession.completed;
-        queryClient.setQueryData<WorkoutSession>(workoutKeys.session(targetDate), {
-          ...previousSession,
-          completed: nextCompleted,
-        });
-      }
-      return { previousSession };
-    },
-    onError: (_err, { targetDate }, context) => {
-      if (context?.previousSession) {
-        queryClient.setQueryData(
-          workoutKeys.session(targetDate),
-          context.previousSession
-        );
-      }
-    },
-    onSettled: async (_data, _err, { targetDate }) => {
-      await invalidateWorkoutQueries(targetDate);
-    },
+export function useWorkoutsByDateRange(startDate: string, endDate: string) {
+  return useQuery({
+    queryKey: workoutKeys.byDateRange(startDate, endDate),
+    queryFn: () => workoutApi.getByDateRange(startDate, endDate),
+    enabled: Boolean(startDate && endDate),
   });
+}
 
-  const saveScheduleDayMutation = useMutation({
-    mutationFn: (dayPlan: WorkoutScheduleDay) =>
-      workoutService.saveScheduleDay(dayPlan),
-    onMutate: async (dayPlan) => {
-      await queryClient.cancelQueries({ queryKey: workoutKeys.schedule() });
-      const previousSchedule = queryClient.getQueryData<WorkoutSchedule>(
-        workoutKeys.schedule()
-      );
-      if (previousSchedule) {
-        queryClient.setQueryData<WorkoutSchedule>(workoutKeys.schedule(), {
-          ...previousSchedule,
-          days: previousSchedule.days.map((d) =>
-            d.dayOfWeek === dayPlan.dayOfWeek ? dayPlan : d
-          ),
-        });
-      }
-      return { previousSchedule };
-    },
-    onError: (_err, _dayPlan, context) => {
-      if (context?.previousSchedule) {
-        queryClient.setQueryData(
-          workoutKeys.schedule(),
-          context.previousSchedule
-        );
-      }
-    },
-    onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: workoutKeys.schedule() });
-    },
+export function useWorkoutById(workoutId: number | null) {
+  return useQuery({
+    queryKey: workoutKeys.detail(workoutId ?? 0),
+    queryFn: () => workoutApi.getById(workoutId!),
+    enabled: workoutId !== null && workoutId > 0,
   });
+}
 
-  const applyScheduleMutation = useMutation({
-    mutationFn: (targetDate: string) =>
-      workoutService.applyScheduleToDate(targetDate),
-    onSuccess: async (updatedSession, targetDate) => {
-      queryClient.setQueryData(workoutKeys.session(targetDate), updatedSession);
-      await invalidateWorkoutQueries(targetDate);
+export function useCreateWorkout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: UpsertWorkoutRequest) => workoutApi.create(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+      toast.success("Workout session created");
     },
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to create workout")),
   });
+}
 
-  const commitSession = useCallback(
-    (updater: (current: WorkoutSession) => WorkoutSession) => {
-      const current = sessionQuery.data;
-      if (!current) return;
-      const updated = updater(current);
-      saveSessionMutation.mutate(updated);
+export function useUpdateWorkout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      workoutId,
+      payload,
+    }: {
+      workoutId: number;
+      payload: UpsertWorkoutRequest;
+    }) => workoutApi.update(workoutId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+      toast.success("Workout updated");
     },
-    [sessionQuery.data, saveSessionMutation]
-  );
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to update workout")),
+  });
+}
 
-  const setRestDay = useCallback(
-    (isRestDay: boolean) => {
-      commitSession((current) => ({
-        ...current,
-        isRestDay,
-        completed: isRestDay ? false : current.completed,
-        estimatedDurationMin: isRestDay ? 0 : current.estimatedDurationMin || 30,
-      }));
+export function useDeleteWorkout() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (workoutId: number) => workoutApi.delete(workoutId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+      toast.success("Workout deleted");
     },
-    [commitSession]
-  );
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to delete workout")),
+  });
+}
 
-  const updateTitle = useCallback(
-    (title: string) => {
-      commitSession((current) => ({
-        ...current,
-        title,
-        split: "CUSTOM",
-      }));
+// ---------------- WORKOUT EXERCISE HOOKS ----------------
+
+export function useAddWorkoutExercise() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      workoutId,
+      payload,
+    }: {
+      workoutId: number;
+      payload: AddWorkoutExerciseRequest;
+    }) => workoutExerciseApi.add(workoutId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+      toast.success("Exercise added to workout");
     },
-    [commitSession]
-  );
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to add exercise")),
+  });
+}
 
-  const applySplitPreset = useCallback(
-    (split: Exclude<SplitPreset, "CUSTOM">, replaceExisting = true) => {
-      const labelMap: Record<Exclude<SplitPreset, "CUSTOM">, string> = {
-        PUSH: "Push Day",
-        PULL: "Pull Day",
-        LEGS: "Legs Day",
-        FULL_BODY: "Full Body",
-        CARDIO: "Cardio Session",
-      };
-
-      commitSession((current) => {
-        const presetExercises = buildExercisesFromPreset(
-          split,
-          createId(split.toLowerCase())
-        );
-        const exercises = replaceExisting
-          ? presetExercises
-          : [...current.exercises, ...presetExercises];
-
-        const nextSession: WorkoutSession = {
-          ...current,
-          isRestDay: false,
-          completed: false,
-          split,
-          title: labelMap[split],
-          exercises,
-        };
-
-        return {
-          ...nextSession,
-          estimatedDurationMin: estimateDurationFromExercises(nextSession),
-        };
-      });
+export function useUpdateWorkoutExercise() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      workoutId,
+      workoutExerciseId,
+      payload,
+    }: {
+      workoutId: number;
+      workoutExerciseId: number;
+      payload: UpdateWorkoutExerciseRequest;
+    }) => workoutExerciseApi.update(workoutId, workoutExerciseId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workoutKeys.all });
     },
-    [commitSession]
-  );
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to update exercise")),
+  });
+}
 
-  const updateDuration = useCallback(
-    (estimatedDurationMin: number) => {
-      const safeValue = Math.max(0, Math.min(360, Math.round(estimatedDurationMin)));
-      commitSession((current) => ({
-        ...current,
-        estimatedDurationMin: safeValue,
-      }));
+export function useRemoveWorkoutExercise() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      workoutId,
+      workoutExerciseId,
+    }: {
+      workoutId: number;
+      workoutExerciseId: number;
+    }) => workoutExerciseApi.remove(workoutId, workoutExerciseId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+      toast.success("Exercise removed from workout");
     },
-    [commitSession]
-  );
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to remove exercise")),
+  });
+}
 
-  const addExercise = useCallback(
-    (item: ExerciseCatalogItem) => {
-      commitSession((current) => {
-        const nextExercise = {
-          id: createId("ex"),
-          exerciseId: item.id,
-          name: item.name,
-          muscleGroup: item.muscleGroup,
-          sets: Array.from({ length: item.defaultSets }, (_, idx) => ({
-            id: createId("set"),
-            setNumber: idx + 1,
-            weightKg: item.defaultWeightKg,
-            reps: item.defaultReps,
-            completed: false,
-          })),
-        };
+// ---------------- WORKOUT SET HOOKS ----------------
 
-        const nextSession: WorkoutSession = {
-          ...current,
-          isRestDay: false,
-          completed: false,
-          exercises: [...current.exercises, nextExercise],
-        };
-
-        return {
-          ...nextSession,
-          estimatedDurationMin: estimateDurationFromExercises(nextSession),
-        };
-      });
+export function useAddWorkoutSet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      workoutId,
+      workoutExerciseId,
+      payload,
+    }: {
+      workoutId: number;
+      workoutExerciseId: number;
+      payload: UpsertWorkoutSetRequest;
+    }) => workoutSetApi.add(workoutId, workoutExerciseId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+      toast.success("Set logged");
     },
-    [commitSession]
-  );
+    onError: (err) => toast.error(getErrorMessage(err, "Failed to log set")),
+  });
+}
 
-  const removeExercise = useCallback(
-    (exerciseId: string) => {
-      commitSession((current) => {
-        const nextSession: WorkoutSession = {
-          ...current,
-          exercises: current.exercises.filter((ex) => ex.id !== exerciseId),
-        };
-        return {
-          ...nextSession,
-          estimatedDurationMin: estimateDurationFromExercises(nextSession),
-        };
-      });
+export function useUpdateWorkoutSet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      workoutId,
+      workoutExerciseId,
+      setId,
+      payload,
+    }: {
+      workoutId: number;
+      workoutExerciseId: number;
+      setId: number;
+      payload: UpsertWorkoutSetRequest;
+    }) => workoutSetApi.update(workoutId, workoutExerciseId, setId, payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workoutKeys.all });
     },
-    [commitSession]
-  );
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to update set")),
+  });
+}
 
-  const addSet = useCallback(
-    (exerciseId: string) => {
-      commitSession((current) => {
-        const nextSession: WorkoutSession = {
-          ...current,
-          completed: false,
-          exercises: current.exercises.map((ex) => {
-            if (ex.id !== exerciseId) return ex;
-            const prevSet = ex.sets[ex.sets.length - 1];
-            const nextSet = {
-              id: createId("set"),
-              setNumber: ex.sets.length + 1,
-              weightKg: prevSet ? prevSet.weightKg : 0,
-              reps: prevSet ? prevSet.reps : 10,
-              completed: false,
-            };
-            return { ...ex, sets: [...ex.sets, nextSet] };
-          }),
-        };
-
-        return {
-          ...nextSession,
-          estimatedDurationMin: estimateDurationFromExercises(nextSession),
-        };
-      });
+export function useDeleteWorkoutSet() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      workoutId,
+      workoutExerciseId,
+      setId,
+    }: {
+      workoutId: number;
+      workoutExerciseId: number;
+      setId: number;
+    }) => workoutSetApi.delete(workoutId, workoutExerciseId, setId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: workoutKeys.all });
+      toast.success("Set removed");
     },
-    [commitSession]
-  );
-
-  const updateSet = useCallback(
-    (
-      exerciseId: string,
-      setId: string,
-      patch: Partial<{ weightKg: number; reps: number; completed: boolean }>
-    ) => {
-      commitSession((current) => ({
-        ...current,
-        exercises: current.exercises.map((ex) => {
-          if (ex.id !== exerciseId) return ex;
-          return {
-            ...ex,
-            sets: ex.sets.map((s) =>
-              s.id === setId
-                ? {
-                    ...s,
-                    weightKg:
-                      patch.weightKg !== undefined
-                        ? Math.max(0, patch.weightKg)
-                        : s.weightKg,
-                    reps:
-                      patch.reps !== undefined
-                        ? Math.max(0, Math.round(patch.reps))
-                        : s.reps,
-                    completed:
-                      patch.completed !== undefined
-                        ? patch.completed
-                        : s.completed,
-                  }
-                : s
-            ),
-          };
-        }),
-      }));
-    },
-    [commitSession]
-  );
-
-  const toggleFinishWorkout = useCallback(
-    (completed?: boolean) => {
-      finishMutation.mutate({ targetDate: date, completed });
-    },
-    [finishMutation, date]
-  );
-
-  const saveScheduleDay = useCallback(
-    (dayPlan: WorkoutScheduleDay) => {
-      saveScheduleDayMutation.mutate(dayPlan);
-    },
-    [saveScheduleDayMutation]
-  );
-
-  const applyScheduleToDate = useCallback(
-    (targetDate: string) => {
-      applyScheduleMutation.mutate(targetDate);
-    },
-    [applyScheduleMutation]
-  );
-
-  const metrics = useMemo(
-    () => calculateWorkoutMetrics(sessionQuery.data),
-    [sessionQuery.data]
-  );
-
-  return {
-    session: sessionQuery.data,
-    consistency: consistencyQuery.data,
-    schedule: scheduleQuery.data,
-    exerciseCatalog: exercisesQuery.data ?? EXERCISE_CATALOG_MOCK,
-    metrics,
-    isLoading: sessionQuery.isLoading,
-    isError: sessionQuery.isError,
-    isCatalogLoading: exercisesQuery.isFetching,
-    isSaving: saveSessionMutation.isPending || finishMutation.isPending,
-    isScheduleSaving: saveScheduleDayMutation.isPending,
-    isApplyingSchedule: applyScheduleMutation.isPending,
-    setRestDay,
-    updateTitle,
-    applySplitPreset,
-    updateDuration,
-    addExercise,
-    removeExercise,
-    addSet,
-    updateSet,
-    toggleFinishWorkout,
-    saveScheduleDay,
-    applyScheduleToDate,
-  };
+    onError: (err) =>
+      toast.error(getErrorMessage(err, "Failed to delete set")),
+  });
 }

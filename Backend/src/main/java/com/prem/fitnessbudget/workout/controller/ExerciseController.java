@@ -1,4 +1,3 @@
-
 package com.prem.fitnessbudget.workout.controller;
 
 import com.prem.fitnessbudget.workout.dto.request.UpsertExerciseRequest;
@@ -11,6 +10,7 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,6 +24,7 @@ public class ExerciseController {
 
     // CREATE EXERCISE
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ExerciseResponse> createExercise(
             @Valid @RequestBody UpsertExerciseRequest request
     ) {
@@ -36,8 +37,9 @@ public class ExerciseController {
                 .body(response);
     }
 
-    // GET ALL EXERCISES
+    // GET ALL EXERCISES (includes inactive — ADMIN only)
     @GetMapping
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<ExerciseResponse>> getAllExercises() {
 
         return ResponseEntity.ok(
@@ -47,6 +49,7 @@ public class ExerciseController {
 
     // GET EXERCISE BY ID
     @GetMapping("/{exerciseId}")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<ExerciseResponse> getExerciseById(
             @PathVariable Long exerciseId
     ) {
@@ -56,8 +59,9 @@ public class ExerciseController {
         );
     }
 
-    // GET EXERCISES BY CATEGORY
+    // GET EXERCISES BY CATEGORY (includes inactive — ADMIN only)
     @GetMapping("/category/{category}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<ExerciseResponse>> getExercisesByCategory(
             @PathVariable ExerciseCategory category
     ) {
@@ -69,6 +73,7 @@ public class ExerciseController {
 
     // GET ALL ACTIVE EXERCISES
     @GetMapping("/active")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<List<ExerciseResponse>> getActiveExercises() {
 
         return ResponseEntity.ok(
@@ -78,8 +83,8 @@ public class ExerciseController {
 
     // GET ACTIVE EXERCISES BY CATEGORY
     @GetMapping("/active/category/{category}")
-    public ResponseEntity<List<ExerciseResponse>>
-    getActiveExercisesByCategory(
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
+    public ResponseEntity<List<ExerciseResponse>> getActiveExercisesByCategory(
             @PathVariable ExerciseCategory category
     ) {
 
@@ -90,6 +95,7 @@ public class ExerciseController {
 
     // UPDATE EXERCISE
     @PutMapping("/{exerciseId}")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<ExerciseResponse> updateExercise(
             @PathVariable Long exerciseId,
             @Valid @RequestBody UpsertExerciseRequest request
@@ -102,6 +108,7 @@ public class ExerciseController {
 
     // DEACTIVATE EXERCISE
     @PatchMapping("/{exerciseId}/deactivate")
+    @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deactivateExercise(
             @PathVariable Long exerciseId
     ) {

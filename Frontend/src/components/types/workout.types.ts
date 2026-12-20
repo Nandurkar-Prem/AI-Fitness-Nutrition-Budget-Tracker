@@ -1,108 +1,119 @@
-export type SplitPreset =
-  | "PUSH"
-  | "PULL"
-  | "LEGS"
-  | "FULL_BODY"
-  | "CARDIO"
-  | "CUSTOM";
+export const EXERCISE_CATEGORIES = [
+  "STRENGTH",
+  "CARDIO",
+  "FLEXIBILITY",
+  "BALANCE",
+  "SPORTS",
+] as const;
 
-export type MuscleGroup =
-  | "CHEST"
-  | "BACK"
-  | "LEGS"
-  | "ARMS"
-  | "SHOULDERS"
-  | "CORE";
+export type ExerciseCategory = (typeof EXERCISE_CATEGORIES)[number];
 
-export interface WorkoutSet {
-  id: string;
-  setNumber: number;
-  weightKg: number;
-  reps: number;
-  completed: boolean;
-}
+export const EXERCISE_CATEGORY_LABELS: Record<ExerciseCategory, string> = {
+  STRENGTH: "Strength",
+  CARDIO: "Cardio",
+  FLEXIBILITY: "Flexibility",
+  BALANCE: "Balance",
+  SPORTS: "Sports",
+};
 
-export interface WorkoutExercise {
-  id: string;
-  exerciseId: number;
+export const DIFFICULTY_LEVELS = [
+  "BEGINNER",
+  "INTERMEDIATE",
+  "ADVANCED",
+] as const;
+
+export type DifficultyLevel = (typeof DIFFICULTY_LEVELS)[number];
+
+export const DIFFICULTY_LABELS: Record<DifficultyLevel, string> = {
+  BEGINNER: "Beginner",
+  INTERMEDIATE: "Intermediate",
+  ADVANCED: "Advanced",
+};
+
+// ---------------- REQUEST DTOs ----------------
+
+export interface UpsertExerciseRequest {
   name: string;
-  muscleGroup: MuscleGroup;
-  sets: WorkoutSet[];
+  description?: string | null;
+  category: ExerciseCategory;
+  muscleGroup?: string | null;
+  equipment?: string | null;
+  difficultyLevel?: DifficultyLevel | null;
 }
 
-export interface WorkoutSession {
-  id: string;
-  date: string; // YYYY-MM-DD
-  title: string;
-  split: SplitPreset;
-  isRestDay: boolean;
-  completed: boolean;
-  estimatedDurationMin: number;
-  exercises: WorkoutExercise[];
+export interface UpsertWorkoutRequest {
+  workoutDate: string; // YYYY-MM-DD
+  startTime?: string | null; // HH:mm:ss
+  endTime?: string | null; // HH:mm:ss
+  durationMinutes?: number | null; // @Positive (> 0) or null
+  notes?: string | null;
 }
 
-export interface ExerciseCatalogItem {
+export interface AddWorkoutExerciseRequest {
+  exerciseId: number;
+  displayOrder: number; // >= 0
+  notes?: string | null;
+}
+
+export interface UpdateWorkoutExerciseRequest {
+  displayOrder: number; // >= 0
+  notes?: string | null;
+}
+
+export interface UpsertWorkoutSetRequest {
+  setNumber: number; // >= 1
+  repetitions?: number | null; // @Positive (> 0) or null
+  weight?: number | null; // >= 0
+  durationSeconds?: number | null; // @Positive (> 0) or null
+  distance?: number | null; // >= 0
+  notes?: string | null;
+}
+
+// ---------------- RESPONSE DTOs ----------------
+
+export interface ExerciseResponse {
   id: number;
   name: string;
-  muscleGroup: MuscleGroup;
-  defaultSets: number;
-  defaultReps: number;
-  defaultWeightKg: number;
+  description: string | null;
+  category: ExerciseCategory;
+  muscleGroup: string | null;
+  equipment: string | null;
+  difficultyLevel: DifficultyLevel | null;
+  active: boolean;
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface WeeklyConsistencyDay {
-  label: string; // M, T, W, T, F, S, S
-  date: string; // YYYY-MM-DD
-  completed: boolean;
-  isToday: boolean;
+export interface WorkoutSetResponse {
+  id: number;
+  setNumber: number;
+  repetitions: number | null;
+  weight: number | null;
+  durationSeconds: number | null;
+  distance: number | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface WeeklyConsistency {
-  goalDays: number;
-  completedDays: number;
-  days: WeeklyConsistencyDay[];
+export interface WorkoutExerciseResponse {
+  id: number;
+  exercise: ExerciseResponse;
+  displayOrder: number;
+  notes: string | null;
+  sets: WorkoutSetResponse[];
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface ExerciseCatalogQuery {
-  search?: string;
-  muscleGroup?: MuscleGroup | "ALL";
-}
-
-export interface WorkoutMetrics {
-  completedSets: number;
-  totalSets: number;
-  totalVolumeKg: number;
-  allSetsCompleted: boolean;
-}
-
-export type DayOfWeek =
-  | "MON"
-  | "TUE"
-  | "WED"
-  | "THU"
-  | "FRI"
-  | "SAT"
-  | "SUN";
-
-export interface ScheduledExercise {
-  id: string;
-  exerciseId: number;
-  name: string;
-  muscleGroup: MuscleGroup;
-  sets: number;
-  reps: number;
-  weightKg: number;
-}
-
-export interface WorkoutScheduleDay {
-  dayOfWeek: DayOfWeek;
-  label: string;
-  title: string;
-  split: SplitPreset;
-  isRestDay: boolean;
-  exercises: ScheduledExercise[];
-}
-
-export interface WorkoutSchedule {
-  days: WorkoutScheduleDay[];
+export interface WorkoutResponse {
+  id: number;
+  workoutDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  durationMinutes: number | null;
+  notes: string | null;
+  workoutExercises: WorkoutExerciseResponse[];
+  createdAt: string;
+  updatedAt: string;
 }

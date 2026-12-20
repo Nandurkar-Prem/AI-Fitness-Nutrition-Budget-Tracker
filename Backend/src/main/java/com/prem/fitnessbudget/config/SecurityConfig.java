@@ -86,6 +86,13 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/api/foods/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PATCH, "/api/foods/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/api/foods/**").hasRole("ADMIN")
+                        // Inside SecurityFilterChain:
+                        .requestMatchers(HttpMethod.GET, "/api/exercises/active", "/api/exercises/active/**").authenticated()
+                        .requestMatchers(HttpMethod.GET, "/api/exercises", "/api/exercises/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/exercises/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/exercises/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/exercises/**").hasRole("ADMIN")
+                        .requestMatchers("/api/workouts/**").authenticated()
                         .anyRequest().authenticated()
                 )
 
