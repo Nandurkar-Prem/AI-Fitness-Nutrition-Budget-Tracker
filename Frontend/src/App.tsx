@@ -10,6 +10,7 @@ import Nutrition from './components/pages/Nutrition';
 import { FoodLibraryPage } from './components/pages/FoodLibraryPage';
 import MealsPage from './components/pages/MealsPage';
 import { WorkoutsPage } from "./components/pages/WorkoutsPage";
+import { BudgetPage } from "./components/pages/BudgetPage"
 
 function App() {
   return (
@@ -28,6 +29,7 @@ function App() {
           <Route path="/food" element={<FoodLibraryPage />} />
           <Route path="/meals" element={<MealsPage />} />
           <Route path="/workouts" element={<WorkoutsPage />} />
+          <Route path="/budget" element={<BudgetPage />} />
         </Route>
       </Route>
 

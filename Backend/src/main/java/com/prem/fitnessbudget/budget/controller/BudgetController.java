@@ -1,4 +1,3 @@
-
 package com.prem.fitnessbudget.budget.controller;
 
 import java.time.LocalDate;
@@ -7,6 +6,7 @@ import java.util.List;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import com.prem.fitnessbudget.budget.dto.request.BudgetCategoryRequest;
@@ -24,6 +24,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/budgets")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 public class BudgetController {
 
     private final BudgetService budgetService;

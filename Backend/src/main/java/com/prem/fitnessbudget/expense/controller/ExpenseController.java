@@ -1,10 +1,10 @@
-
 package com.prem.fitnessbudget.expense.controller;
 
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import com.prem.fitnessbudget.expense.dto.request.CreateExpenseRequest;
@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 @RestController
 @RequestMapping("/api/expenses")
 @RequiredArgsConstructor
+@PreAuthorize("hasAnyRole('USER', 'ADMIN')")
 public class ExpenseController {
 
     private final ExpenseService expenseService;
