@@ -61,10 +61,10 @@ public class FoodRequest {
     @NotNull(message = "Dietary type is required")
     private DietaryType dietaryType;
 
-    @Size(max = 500, message = "Image URL cannot exceed 500 characters")
+    @Size(max = 1000, message = "Image URL cannot exceed 1000 characters")
     @Pattern(
             regexp = "(?i)^(https?://\\S+)?$",
-            message = "Image URL must be a valid HTTP or HTTPS URL"
+            message = "Image URL must be a valid HTTP/HTTPS URL"
     )
     private String imageUrl;
 

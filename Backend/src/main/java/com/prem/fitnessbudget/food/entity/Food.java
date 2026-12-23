@@ -64,7 +64,7 @@ public class Food {
     @Column(nullable = false)
     private Boolean active = true;
 
-    @Column(length = 500)
+    @Column(length = 1000)
     private String imageUrl;
 
     @Column(length = 300)

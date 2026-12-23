@@ -53,6 +53,9 @@ public class RefreshToken {
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 
+    @Column(name = "session_started_at", nullable = false, updatable = false)
+    private LocalDateTime sessionStartedAt;
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
