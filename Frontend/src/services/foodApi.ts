@@ -1,4 +1,5 @@
-import apiClient from "../services/apiClient"; // adjust path if needed
+
+import apiClient from "../services/apiClient";
 import type { FoodRequest, FoodResponse } from "../components/types/food.types";
 
 const FOODS_BASE_PATH = "/foods";
@@ -34,5 +35,33 @@ export const foodApi = {
 
   deactivate: async (id: number): Promise<void> => {
     await apiClient.patch(`${FOODS_BASE_PATH}/${id}/deactivate`);
+  },
+
+  uploadImage: async (
+    foodId: number,
+    file: File
+  ): Promise<FoodResponse> => {
+    const formData = new FormData();
+    formData.append("file", file);
+
+    const { data } = await apiClient.post<FoodResponse>(
+      `${FOODS_BASE_PATH}/${foodId}/image`,
+      formData,
+      {
+        headers: {
+          "Content-Type": undefined,
+        },
+      }
+    );
+
+    return data;
+  },
+
+  removeImage: async (foodId: number): Promise<FoodResponse> => {
+    const { data } = await apiClient.delete<FoodResponse>(
+      `${FOODS_BASE_PATH}/${foodId}/image`
+    );
+
+    return data;
   },
 };

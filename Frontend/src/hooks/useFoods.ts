@@ -1,5 +1,6 @@
+
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { foodApi } from '../services/foodApi'; // adjust if foodApi is in ../api/foodApi
+import { foodApi } from '../services/foodApi';
 import {
   CATEGORY_LABELS,
   type FoodFilterParams,
@@ -24,6 +25,7 @@ function applyFoodFilters(
 
   const filtered = foods.filter((food) => {
     if (filters.onlyActive && food.active === false) return false;
+
     if (
       filters.category &&
       filters.category !== 'ALL' &&
@@ -31,6 +33,7 @@ function applyFoodFilters(
     ) {
       return false;
     }
+
     if (
       filters.dietaryType &&
       filters.dietaryType !== 'ALL' &&
@@ -38,6 +41,7 @@ function applyFoodFilters(
     ) {
       return false;
     }
+
     if (query) {
       const haystack = [
         food.name,
@@ -50,10 +54,12 @@ function applyFoodFilters(
 
       if (!haystack.includes(query)) return false;
     }
+
     return true;
   });
 
   const sorted = [...filtered];
+
   switch (filters.sortBy) {
     case 'protein_desc':
       sorted.sort((a, b) => (b.protein ?? 0) - (a.protein ?? 0));
@@ -125,6 +131,65 @@ export function useDeactivateFood() {
     onSuccess: (_data, id) => {
       queryClient.removeQueries({ queryKey: foodKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: foodKeys.lists() });
+    },
+  });
+}
+
+// Updates the cached food list with the latest food response.
+function updateFoodInCache(
+  queryClient: ReturnType<typeof useQueryClient>,
+  updatedFood: FoodResponse
+) {
+  queryClient.setQueryData<FoodResponse[]>(
+    foodKeys.lists(),
+    (currentFoods) =>
+      currentFoods?.map((food) =>
+        food.id === updatedFood.id ? updatedFood : food
+      )
+  );
+}
+
+// Upload or replace a food image.
+export function useUploadFoodImage() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: ({ foodId, file }: { foodId: number; file: File }) =>
+      foodApi.uploadImage(foodId, file),
+
+    onSuccess: (updatedFood) => {
+      queryClient.setQueryData(
+        foodKeys.detail(updatedFood.id),
+        updatedFood
+      );
+
+      updateFoodInCache(queryClient, updatedFood);
+
+      queryClient.invalidateQueries({
+        queryKey: foodKeys.lists(),
+      });
+    },
+  });
+}
+
+// Remove a food image.
+export function useRemoveFoodImage() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (foodId: number) => foodApi.removeImage(foodId),
+
+    onSuccess: (updatedFood) => {
+      queryClient.setQueryData(
+        foodKeys.detail(updatedFood.id),
+        updatedFood
+      );
+
+      updateFoodInCache(queryClient, updatedFood);
+
+      queryClient.invalidateQueries({
+        queryKey: foodKeys.lists(),
+      });
     },
   });
 }

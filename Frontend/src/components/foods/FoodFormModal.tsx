@@ -1,3 +1,4 @@
+
 import type React from 'react';
 import { useEffect, useState } from 'react';
 import { Loader2, X } from 'lucide-react';
@@ -22,8 +23,6 @@ interface FoodFormModalProps {
   onClose: () => void;
   onSubmit: (payload: FoodRequest) => void;
 }
-
-const HTTP_URL_REGEX = /^https?:\/\/\S+$/i;
 
 export const FoodFormModal: React.FC<FoodFormModalProps> = ({
   isOpen,
@@ -89,7 +88,6 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
   const [fiber, setFiber] = useState(
     initialFood ? String(initialFood.fiber) : '0'
   );
-  const [imageUrl, setImageUrl] = useState(initialFood?.imageUrl ?? '');
   const [highlightsText, setHighlightsText] = useState(
     (initialFood?.nutrientHighlights ?? []).join(', ')
   );
@@ -99,7 +97,9 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !isSubmitting) onClose();
     };
+
     window.addEventListener('keydown', handleKeyDown);
+
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isSubmitting, onClose]);
 
@@ -109,22 +109,19 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
 
     const trimmedName = name.trim();
     const trimmedDesc = description.trim();
-    const trimmedUrl = imageUrl.trim();
 
     if (!trimmedName) {
       setError('Food name is required.');
       return;
     }
+
     if (trimmedName.length > 150) {
       setError('Food name cannot exceed 150 characters.');
       return;
     }
+
     if (trimmedDesc.length > 500) {
       setError('Description cannot exceed 500 characters.');
-      return;
-    }
-    if (trimmedUrl && !HTTP_URL_REGEX.test(trimmedUrl)) {
-      setError('Image URL must be a valid HTTP or HTTPS URL.');
       return;
     }
 
@@ -139,7 +136,12 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
       setError('Basis quantity must be greater than zero.');
       return;
     }
-    if ([cal, pro, carb, fat, fib].some((n) => !Number.isFinite(n) || n < 0)) {
+
+    if (
+      [cal, pro, carb, fat, fib].some(
+        (n) => !Number.isFinite(n) || n < 0
+      )
+    ) {
       setError('Calories and macro values must be 0 or greater.');
       return;
     }
@@ -161,7 +163,6 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
       carbohydrates: carb,
       fats: fat,
       fiber: fib,
-      imageUrl: trimmedUrl || undefined,
       nutrientHighlights:
         nutrientHighlights.length > 0 ? nutrientHighlights : undefined,
     };
@@ -171,6 +172,7 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
 
   const inputClass =
     'w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-500 focus:outline-none dark:border-white/[0.08] dark:bg-[#0D111A] dark:text-white';
+
   const labelClass =
     'mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300';
 
@@ -195,6 +197,7 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
               Nutritional values will be saved directly to your Food Library.
             </p>
           </div>
+
           <button
             type="button"
             disabled={isSubmitting}
@@ -320,6 +323,7 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
                 className={inputClass}
               />
             </div>
+
             <div>
               <label className={labelClass}>Protein (g) *</label>
               <input
@@ -332,6 +336,7 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
                 className={inputClass}
               />
             </div>
+
             <div>
               <label className={labelClass}>Carbs (g) *</label>
               <input
@@ -344,6 +349,7 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
                 className={inputClass}
               />
             </div>
+
             <div>
               <label className={labelClass}>Fats (g) *</label>
               <input
@@ -356,6 +362,7 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
                 className={inputClass}
               />
             </div>
+
             <div className="col-span-2 sm:col-span-1">
               <label className={labelClass}>Fiber (g) *</label>
               <input
@@ -383,18 +390,6 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
             />
           </div>
 
-          <div>
-            <label className={labelClass}>Image URL (optional)</label>
-            <input
-              type="url"
-              maxLength={500}
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="https://..."
-              className={inputClass}
-            />
-          </div>
-
           {/* Footer Buttons */}
           <div className="flex items-center justify-end gap-2.5 border-t border-slate-200 pt-4 dark:border-white/[0.08]">
             <button
@@ -405,12 +400,15 @@ const FoodFormModalContent: React.FC<FoodFormModalContentProps> = ({
             >
               Cancel
             </button>
+
             <button
               type="submit"
               disabled={isSubmitting}
               className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"
             >
-              {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {isSubmitting && (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              )}
               {initialFood ? 'Save Changes' : 'Create Food'}
             </button>
           </div>

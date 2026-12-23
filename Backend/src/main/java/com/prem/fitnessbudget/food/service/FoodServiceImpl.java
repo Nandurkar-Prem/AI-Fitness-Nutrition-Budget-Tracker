@@ -43,7 +43,6 @@ public class FoodServiceImpl implements FoodService {
         food.setFiber(request.getFiber());
         food.setDietaryType(request.getDietaryType());
 
-        food.setImageUrl(request.getImageUrl());
         food.setNutrientHighlights(
                 convertHighlightsToString(request.getNutrientHighlights())
         );
@@ -96,7 +95,6 @@ public class FoodServiceImpl implements FoodService {
         food.setFiber(request.getFiber());
         food.setDietaryType(request.getDietaryType());
 
-        food.setImageUrl(request.getImageUrl());
         food.setNutrientHighlights(
                 convertHighlightsToString(request.getNutrientHighlights())
         );
@@ -138,6 +136,7 @@ public class FoodServiceImpl implements FoodService {
         response.setActive(food.getActive());
 
         response.setImageUrl(food.getImageUrl());
+
         response.setNutrientHighlights(
                 convertHighlightsToList(food.getNutrientHighlights())
         );

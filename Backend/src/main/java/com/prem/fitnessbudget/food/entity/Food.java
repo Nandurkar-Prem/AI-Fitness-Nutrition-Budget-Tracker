@@ -67,6 +67,9 @@ public class Food {
     @Column(length = 1000)
     private String imageUrl;
 
+    @Column(length = 255)
+    private String imagePublicId;
+
     @Column(length = 300)
     private String nutrientHighlights;
 

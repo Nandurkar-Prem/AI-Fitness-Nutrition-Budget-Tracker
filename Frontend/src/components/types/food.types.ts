@@ -1,3 +1,4 @@
+
 export const NUTRITION_UNITS = ['GRAM', 'MILLILITER', 'PIECE'] as const;
 export type NutritionUnit = (typeof NUTRITION_UNITS)[number];
 
@@ -38,7 +39,6 @@ export interface FoodRequest {
   fats: number;
   fiber: number;
   dietaryType: DietaryType;
-  imageUrl?: string;
   nutrientHighlights?: string[];
 }
 

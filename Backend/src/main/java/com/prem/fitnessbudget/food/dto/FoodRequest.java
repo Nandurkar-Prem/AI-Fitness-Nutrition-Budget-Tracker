@@ -11,7 +11,6 @@ import com.prem.fitnessbudget.food.enums.NutritionUnit;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import lombok.Getter;
@@ -60,13 +59,6 @@ public class FoodRequest {
 
     @NotNull(message = "Dietary type is required")
     private DietaryType dietaryType;
-
-    @Size(max = 1000, message = "Image URL cannot exceed 1000 characters")
-    @Pattern(
-            regexp = "(?i)^(https?://\\S+)?$",
-            message = "Image URL must be a valid HTTP/HTTPS URL"
-    )
-    private String imageUrl;
 
     private List<String> nutrientHighlights;
 }

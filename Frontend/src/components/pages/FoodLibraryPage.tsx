@@ -1,3 +1,4 @@
+
 import type React from 'react';
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -21,6 +22,8 @@ import {
   useDeactivateFood,
   useFoods,
   useUpdateFood,
+  useUploadFoodImage,
+  useRemoveFoodImage,
 } from '../../hooks/useFoods';
 import {
   CATEGORY_LABELS,
@@ -86,6 +89,9 @@ export const FoodLibraryPage: React.FC = () => {
   const createFood = useCreateFood();
   const updateFood = useUpdateFood();
   const deactivateFood = useDeactivateFood();
+
+  const uploadFoodImage = useUploadFoodImage();
+  const removeFoodImage = useRemoveFoodImage();
 
   const stats = useMemo(() => {
     const highProtein = foods.filter((f) => (f.protein ?? 0) >= 15).length;
@@ -172,6 +178,55 @@ export const FoodLibraryPage: React.FC = () => {
       },
       onError: (err) => {
         toast.error(getErrorMessage(err, 'Failed to deactivate food'));
+      },
+    });
+  };
+
+  // Upload or replace a food image.
+  const handleUploadImage = (foodId: number, file: File) => {
+    if (!isAdmin) return;
+
+    uploadFoodImage.mutate(
+      { foodId, file },
+      {
+        onSuccess: (updatedFood) => {
+          toast.success(`Image updated for "${updatedFood.name}"`);
+
+          if (selectedFood?.id === updatedFood.id) {
+            setSelectedFood(updatedFood);
+          }
+        },
+        onError: (err) => {
+          toast.error(
+            getErrorMessage(err, 'Failed to upload food image')
+          );
+        },
+      }
+    );
+  };
+
+  // Remove an existing food image.
+  const handleRemoveImage = (foodId: number) => {
+    if (!isAdmin) return;
+
+    const confirmed = window.confirm(
+      'Are you sure you want to remove this food image?'
+    );
+
+    if (!confirmed) return;
+
+    removeFoodImage.mutate(foodId, {
+      onSuccess: (updatedFood) => {
+        toast.success(`Image removed from "${updatedFood.name}"`);
+
+        if (selectedFood?.id === updatedFood.id) {
+          setSelectedFood(updatedFood);
+        }
+      },
+      onError: (err) => {
+        toast.error(
+          getErrorMessage(err, 'Failed to remove food image')
+        );
       },
     });
   };
@@ -501,6 +556,10 @@ export const FoodLibraryPage: React.FC = () => {
         onEdit={isAdmin ? handleOpenEdit : undefined}
         onDeactivate={isAdmin ? handleDeactivate : undefined}
         isDeactivating={deactivateFood.isPending}
+        onUploadImage={isAdmin ? handleUploadImage : undefined}
+        onRemoveImage={isAdmin ? handleRemoveImage : undefined}
+        isUploadingImage={uploadFoodImage.isPending}
+        isRemovingImage={removeFoodImage.isPending}
       />
 
       {/* Add / Edit Food Modal (ADMIN only) */}
